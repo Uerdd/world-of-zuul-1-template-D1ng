@@ -13,9 +13,15 @@
  */
 package cn.edu.whut.sept.zuul;
 
+/**
+ * 该类是 World of Zuul 的游戏控制类，负责管理校园地图、玩家当前位置和命令处理流程。
+ * 调用 {@link #play()} 可在终端开始游戏。
+ */
 public class Game
 {
+    /** 负责读取并解析玩家输入。 */
     private Parser parser;
+    /** 玩家当前所在的房间，移动时用于查找下一处地点。 */
     private Room currentRoom;
 
     /**
@@ -42,6 +48,7 @@ public class Game
         office = new Room("in the computing admin office");
 
         // initialise room exits
+        // 每次只设置一个方向，返回路线需要在目标房间单独设置。
         outside.setExit("east", theater);
         outside.setExit("south", lab);
         outside.setExit("west", pub);
@@ -103,6 +110,7 @@ public class Game
             return false;
         }
 
+        // 未知命令已提前返回，因此这里可以安全地比较命令词。
         String commandWord = command.getCommandWord();
         if (commandWord.equals("help")) {
             printHelp();
@@ -135,6 +143,8 @@ public class Game
     /**
      * 执行go指令，向房间的指定方向出口移动，如果该出口连接了另一个房间，则会进入该房间，
      * 否则打印输出错误提示信息.
+     *
+     * @param command 移动命令，第二个词表示要前往的方向
      */
     private void goRoom(Command command)
     {
@@ -160,6 +170,9 @@ public class Game
 
     /**
      * 执行Quit指令，用户退出游戏。如果用户在命令中输入了其他参数，则进一步询问用户是否真的退出.
+     * 带参数时会显示 {@code Quit what?}，随后主循环继续读取命令。
+     *
+     * @param command 退出命令，带有第二个词时继续游戏
      * @return 如果游戏需要退出则返回true，否则返回false.
      */
     private boolean quit(Command command)
