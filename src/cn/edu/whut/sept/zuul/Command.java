@@ -1,31 +1,36 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
- * 该类是玩家命令的数据类，用于保存解析后的命令词和可选的第二个词。
+ * 该类是玩家命令的数据类，保存解析后的命令词和全部参数。
  */
 public class Command
 {
-    /** 已识别的命令词，未知命令用 {@code null} 表示。 */
-    private String commandWord;
-    /** 输入中的第二个词，缺省时为 {@code null}。 */
-    private String secondWord;
+    /** 输入中的首词，空白行用 {@code null} 表示。 */
+    private final String commandWord;
+    /** 保持输入顺序的只读参数列表。 */
+    private final List<String> arguments;
 
     /**
-     * 保存解析器得到的命令词和可选的第二个词。
+     * 保存命令词和参数。
      *
-     * @param firstWord 已识别的命令词，未识别时为 {@code null}
-     * @param secondWord 输入中的第二个词，无第二个词时为 {@code null}
+     * @param commandWord 输入中的首词，空白行时为 {@code null}
+     * @param arguments 命令词后的全部参数，无参数时为空列表
      */
-    public Command(String firstWord, String secondWord)
+    public Command(String commandWord, List<String> arguments)
     {
-        commandWord = firstWord;
-        this.secondWord = secondWord;
+        this.commandWord = commandWord;
+        // 保存独立副本，保证解析结果不会随传入的列表改变。
+        this.arguments = Collections.unmodifiableList(new ArrayList<>(arguments));
     }
 
     /**
      * 获取用于分派的命令词。
      *
-     * @return 命令词，未知命令时为 {@code null}
+     * @return 输入中的首词，空白行时返回 {@code null}
      */
     public String getCommandWord()
     {
@@ -33,32 +38,12 @@ public class Command
     }
 
     /**
-     * 获取跟在命令词后面的第一个参数。
+     * 获取命令的全部参数。
      *
-     * @return 输入中的第二个词，没有时返回 {@code null}
+     * @return 按输入顺序排列的只读参数列表
      */
-    public String getSecondWord()
+    public List<String> getArguments()
     {
-        return secondWord;
-    }
-
-    /**
-     * 判断解析器是否识别出了命令词。
-     *
-     * @return 命令词为 {@code null} 时返回 {@code true}，否则返回 {@code false}
-     */
-    public boolean isUnknown()
-    {
-        return (commandWord == null);
-    }
-
-    /**
-     * 判断输入是否包含第二个词。
-     *
-     * @return 有第二个词时返回 {@code true}，否则返回 {@code false}
-     */
-    public boolean hasSecondWord()
-    {
-        return (secondWord != null);
+        return arguments;
     }
 }

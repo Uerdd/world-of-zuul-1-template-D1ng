@@ -1,46 +1,54 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
 /**
- * 该类是游戏的命令词表，集中保存有效命令词，供输入校验和帮助信息共用。
+ * 该类是游戏的命令注册表，为命令分派和帮助列表提供同一份命令定义。
  */
 public class CommandWords
 {
-    /** 有效命令词，数组顺序也是终端帮助列表的显示顺序。 */
-    private static final String[] validCommands = {
-            "go", "quit", "help"
-    };
+    /** 按注册顺序保存命令词及其处理器。 */
+    private final Map<String, GameAction> actions = new LinkedHashMap<>();
 
     /**
-     * 创建可用于查询和显示命令词的对象。
-     */
-    public CommandWords()
-    {
-        // nothing to do at the moment...
-    }
-
-    /**
-     * 检查输入词是否与某个有效命令词完全匹配，区分大小写。
+     * 注册一个命令词及其处理器。
      *
-     * @param aString 待检查的词，缺少输入时可以为 {@code null}
-     * @return 匹配时返回 {@code true}，否则返回 {@code false}
+     * @param word 命令词
+     * @param action 执行该命令的处理器
+     * @throws IllegalArgumentException 命令词已被注册
+     * @throws NullPointerException 命令词或处理器为空
      */
-    public boolean isCommand(String aString)
+    void register(String word, GameAction action)
     {
-        for(int i = 0; i < validCommands.length; i++) {
-            if(validCommands[i].equals(aString))
-                return true;
+        Objects.requireNonNull(word, "word");
+        Objects.requireNonNull(action, "action");
+        if (actions.putIfAbsent(word, action) != null) {
+            throw new IllegalArgumentException("Command already registered: " + word);
         }
-        return false;
     }
 
     /**
-     * 按命令词表的顺序将有效命令打印在同一行。
+     * 查找命令词对应的处理器。
+     *
+     * @param word 玩家输入的命令词，空行对应 {@code null}
+     * @return 对应的处理器，未注册时返回 {@code null}
      */
-    public void showAll()
+    GameAction find(String word)
     {
-        for(String command: validCommands) {
-            System.out.print(command + "  ");
-        }
-        System.out.println();
+        return actions.get(word);
+    }
+
+    /**
+     * 获取帮助信息需要显示的命令词。
+     *
+     * @return 按注册顺序排列的只读命令词集合
+     */
+    Set<String> words()
+    {
+        return Collections.unmodifiableSet(actions.keySet());
     }
 }

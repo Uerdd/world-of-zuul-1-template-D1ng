@@ -1,65 +1,29 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 
 /**
- * 该类是游戏的命令解析器，从终端读取玩家输入并将其转换为游戏可处理的命令。
+ * 该类是游戏的命令解析器，把一行文字拆分为命令词和参数。
  */
 public class Parser
 {
-    /** 判断输入词是否为有效命令的命令词表。 */
-    private CommandWords commands;
-    /** 读取标准输入的扫描器。 */
-    private Scanner reader;
-
     /**
-     * 创建使用标准输入和游戏命令词表的解析器。
-     */
-    public Parser()
-    {
-        commands = new CommandWords();
-        reader = new Scanner(System.in);
-    }
-
-    /**
-     * 打印输入提示并读取一行，最多解析前两个词。
+     * 按空白拆分输入，将首词作为命令词，保留余下的所有词。
      *
-     * @return 解析出的命令，首词缺失或无法识别时返回未知命令
-     * @throws java.util.NoSuchElementException 标准输入已结束且没有可读取的行
+     * @param line 一行玩家输入
+     * @return 解析得到的命令，空白行的命令词为 {@code null}
      */
-    public Command getCommand()
+    public Command parse(String line)
     {
-        String inputLine;
-        String word1 = null;
-        String word2 = null;
-
-        System.out.print("> ");
-
-        inputLine = reader.nextLine();
-
-        // 只解析当前行，首词是命令，第二个词是可选参数。
-        Scanner tokenizer = new Scanner(inputLine);
-        if(tokenizer.hasNext()) {
-            word1 = tokenizer.next();   
-            if(tokenizer.hasNext()) {
-                word2 = tokenizer.next();
+        try (Scanner tokenizer = new Scanner(line)) {
+            String word = tokenizer.hasNext() ? tokenizer.next() : null;
+            List<String> arguments = new ArrayList<>();
+            while (tokenizer.hasNext()) {
+                arguments.add(tokenizer.next());
             }
+            return new Command(word, arguments);
         }
-
-        if(commands.isCommand(word1)) {
-            return new Command(word1, word2);
-        }
-        else {
-            // 用 null 标记未知命令，供 Game 统一给出提示。
-            return new Command(null, word2);
-        }
-    }
-
-    /**
-     * 将命令词表中的所有有效命令显示到终端。
-     */
-    public void showCommands()
-    {
-        commands.showAll();
     }
 }

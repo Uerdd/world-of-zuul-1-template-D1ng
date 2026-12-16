@@ -100,3 +100,119 @@ classDiagram
 2. 在大学正门外输入 `go east` 时，`Parser` 将 `go` 和 `east` 保存到一个 `Command` 中。`Game.processCommand()` 将命令交给 `goRoom()`，后者调用当前房间的 `getExit("east")` 找到阶梯教室，更新 `currentRoom` 并显示新房间和它的西向出口。
 3. 在阶梯教室输入 `go north` 时，`getExit("north")` 返回 `null`。游戏显示 `There is no door!`，玩家仍留在阶梯教室。随后输入 `go west` 可以回到正门外，再输入 `go south` 就能进入计算机实验室。
 4. 输入 `quit` 时，`Game.quit()` 发现命令没有第二个词，返回 `true`。`play()` 的循环随之结束，终端显示 `Thank you for playing.  Good bye.`，然后返回 PowerShell。若输入 `quit now`，游戏会显示 `Quit what?` 并继续等待输入。
+
+## 二、找出若干设计缺陷和改进点，并进行修正
+
+**改进前的检查。** 以添加注释后的提交 `6b5b1f0` 为基线，使用 JDK 8 的 `javac -Xlint:all` 编译，未出现警告。通过源码审查发现了命令分派难以扩展、地图构建和游戏循环集中在 `Game`、解析器直接依赖终端等设计问题。运行原版复现了两个行为问题。输入 `go east extra` 后仍会进入阶梯教室，输入 `go south` 后直接结束输入会抛出 `NoSuchElementException`，退出状态码为 `1`。
+
+| 改进点 | 原版表现与原因 | 修正后的设计 |
+| --- | --- | --- |
+| 1. 命令分派难以扩展 | 每增加一个命令，都要在 `Game.processCommand()` 中增加 `if/else if`，还要在 `CommandWords` 中登记同一个命令词。只登记命令词时，帮助会列出它，但游戏不会执行它。 | **命令模式（Command Pattern）。** `GoCommand`、`HelpCommand` 和 `QuitCommand` 分别封装各自的行为，并实现 `GameAction` 接口。`Game` 从 `CommandWords` 注册表查找处理器，通过多态调用 `execute()`。`help` 也从同一张表读取命令词，新增命令时只需实现处理器并注册，无需在 `processCommand()` 中添加分支。 |
+| 2. 多余参数被忽略 | `Parser` 原来只读取前两个词，输入 `go east extra` 仍会向东移动。 | **分离解析和参数校验。** `Parser.parse()` 保留全部参数，`Command` 用只读列表保存它们。`GoCommand` 要求恰好一个方向参数，`HelpCommand` 和 `QuitCommand` 要求无参数。输入 `go east extra` 时，游戏提示 `Usage: go <direction>`，玩家留在原地。 |
+| 3. 输入结束时异常退出 | 原版直接调用 `Scanner.nextLine()`，脚本读完且没有 `quit` 时抛出 `NoSuchElementException`。发生读取故障时也看不到原始错误。 | **区分输入结束与读取故障。** `Game` 通过 `BufferedReader.readLine()` 读取输入。返回 `null` 时正常结束，空行仍交给解析器。读取失败抛出 `IOException`，由 `Main` 捕获并报告原因。正常结束返回状态码 `0`，读取失败返回 `1`。 |
+| 4. 地图构建与运行流程集中在 `Game` | `Game` 既设置五个地点、出口和起点，也负责游戏循环。修改地图配置和修改运行流程都需要编辑这个类。 | **静态工厂方法。** `CampusMap.createStartRoom()` 集中创建五个房间、连接出口并返回起点。`Main` 用起点初始化 `GameState`，`GoCommand` 在找到目标房间后更新位置。地图构建和游戏循环由不同的类负责，体现了单一职责原则。 |
+| 5. 命令解析与终端交互耦合 | 原 `Parser` 打印提示、读取 `System.in` 并拆解命令。直接测试解析规则需要先准备终端输入。 | **构造方法注入。** `Main` 创建 `Game` 时传入 `Reader` 和 `PrintStream`。命令行运行时接入终端，测试时可以传入 `StringReader` 并捕获输出。`Parser.parse()` 只接收字符串，解析规则可以独立测试。 |
+
+### 修正后的 UML 类图
+
+图中列出改进后各类的主要成员。实线箭头表示持有引用，虚线箭头表示在方法中使用或创建对象，带空心三角的虚线表示实现接口。
+
+```mermaid
+classDiagram
+    direction LR
+    class Main {
+        +main(String[] args) void$
+        ~run(Reader input, PrintStream output, PrintStream errors) int$
+        ~createCommands(GameState state, PrintStream output) CommandWords$
+    }
+    class Game {
+        -BufferedReader input
+        -PrintStream output
+        +play() void
+        -processCommand(Command command) boolean
+    }
+    class Parser {
+        +parse(String line) Command
+    }
+    class Command {
+        -String commandWord
+        -List~String~ arguments
+        +getCommandWord() String
+        +getArguments() List~String~
+    }
+    class CommandWords {
+        -Map actions
+        ~register(String word, GameAction action) void
+        ~find(String word) GameAction
+        ~words() Set~String~
+    }
+    class GameAction {
+        <<interface>>
+        +execute(Command command) boolean
+    }
+    class GoCommand {
+        +execute(Command command) boolean
+    }
+    class HelpCommand {
+        +execute(Command command) boolean
+    }
+    class QuitCommand {
+        +execute(Command command) boolean
+    }
+    class CampusMap {
+        ~createStartRoom() Room$
+    }
+    class GameState {
+        -Room currentRoom
+        ~getCurrentRoom() Room
+        ~moveTo(Room destination) void
+    }
+    class Room {
+        +setExit(String direction, Room neighbor) void
+        +getExit(String direction) Room
+        +getLongDescription() String
+    }
+
+    Main ..> Game : 组装并启动
+    Main ..> CampusMap : 创建地图
+    Main ..> GameState : 初始化位置
+    Main ..> CommandWords : 注册内置命令
+    Game --> Parser : 解析输入
+    Game --> CommandWords : 查找处理器
+    Game --> GameState : 读取起始位置
+    Game ..> GameAction : 调用执行方法
+    Game ..> Command : 分派解析结果
+    Parser ..> Command : 创建解析结果
+    CommandWords --> "0..*" GameAction : 保存处理器
+    GameAction ..> Command : 接收命令
+    GameAction <|.. GoCommand
+    GameAction <|.. HelpCommand
+    GameAction <|.. QuitCommand
+    GoCommand --> GameState : 更新玩家位置
+    GoCommand ..> Room : 查找并显示目标房间
+    HelpCommand --> CommandWords : 读取命令列表
+    CampusMap ..> Room : 创建房间并连接出口
+    GameState --> Room : 当前房间
+    Room --> "0..*" Room : 出口连接
+```
+
+`Main` 创建地图和游戏状态，并在 `createCommands()` 中注册内置命令。收到 `go east` 时，`Game` 将一行输入交给 `Parser`，得到命令词 `go` 和参数 `east`。`processCommand()` 用命令词在注册表查找处理器，再通过 `GameAction.execute()` 执行。`GoCommand` 校验参数，根据当前房间的出口找到目的地，再更新玩家位置。执行 `help` 时，`HelpCommand` 从同一张表读取命令词。
+
+新增命令时，可以实现一个 `GameAction` 并在组装处注册一次。分派方法可以继续使用原来的查表和调用流程，体现了开闭原则。游戏循环、命令解析、地图构建和各命令行为分别由对应的类承担，体现了单一职责原则。
+
+### 测试用例与结果
+
+测试入口是 [DesignRegressionTest.java](tests/cn/edu/whut/sept/zuul/DesignRegressionTest.java)。解析器用例直接调用 `Parser.parse()`，属于单元测试。其余用例向游戏传入预设命令或模拟读取故障，再检查输出与退出状态，验证多个类能否正确协作。
+
+| 用例 | 输入与验证结果 |
+| --- | --- |
+| 命令解析 | 输入含空格和制表符的 `go east extra`，得到 `go` 及按顺序排列的 `east`、`extra`。空白行没有命令词或参数。 |
+| 参数校验 | `go east extra` 提示正确用法，玩家留在原地。缺少方向、方向没有出口、帮助带参数、退出带参数和未知命令均提示相应信息。只有合法的 `go east` 进入阶梯教室，`quit` 后的命令不再执行。 |
+| 校园地图 | 按路线遍历全部五个地点和八条有向连接，依次到达预期房间。 |
+| 新增命令 | 仅在测试中注册 `inspect`，`help` 就会列出它，输入 `inspect campus` 会执行对应处理器。测试复用了现有的 `processCommand()`。 |
+| 正常输入结束 | 无输入或读完最后一条命令时均正常退出，状态码为 `0`。空行仍会按普通输入处理。 |
+| 输入读取失败 | 模拟 `IOException` 时，错误输出包含故障原因，状态码为 `1`。 |
+
+使用 JDK 8 编译并运行测试，六组用例全部通过。
+
+**改进后的代码检查。** 使用 JDK 8 对游戏源码和测试源码运行 `javac -Xlint:all`，编译通过且无警告。使用 `javadoc -private -Xdoclint:all` 检查 Javadoc 注释，文档生成成功，未报告问题。
