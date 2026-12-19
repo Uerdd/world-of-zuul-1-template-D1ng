@@ -53,6 +53,8 @@ public class Main {
         registry.register("go", new GoCommand(state, output));
         registry.register("quit", new QuitCommand(output));
         registry.register("help", new HelpCommand(registry, output));
+        registry.register("look", new LookCommand(state, output));
+        registry.register("back", new BackCommand(state, output));
         return registry;
     }
 }

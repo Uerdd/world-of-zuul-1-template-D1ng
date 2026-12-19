@@ -1,10 +1,14 @@
 package cn.edu.whut.sept.zuul;
 
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 /**
- * 该类是校园地图中的房间类，用于保存地点描述和通往其他房间的出口。
+ * 该类是校园地图中的房间类，用于保存地点描述、出口和房间中的物品。
  */
 public class Room
 {
@@ -12,9 +16,11 @@ public class Room
     private String description;
     /** 从出口方向到目的房间的映射。 */
     private HashMap<String, Room> exits;
+    /** 按放入顺序保存房间中的物品。 */
+    private final List<Item> items = new ArrayList<>();
 
     /**
-     * 创建一个尚未设置出口的房间。
+     * 创建一个尚未设置出口和放入物品的房间。
      *
      * @param description 房间描述，可直接接在 {@code You are} 后面
      */
@@ -80,6 +86,37 @@ public class Room
     public Room getExit(String direction)
     {
         return exits.get(direction);
+    }
+
+    /**
+     * 向房间放入一件物品。
+     *
+     * @param item 放入房间的物品
+     * @throws NullPointerException 物品为空
+     */
+    void addItem(Item item)
+    {
+        items.add(Objects.requireNonNull(item, "item"));
+    }
+
+    /**
+     * 获取房间中的物品，供查看命令使用。
+     *
+     * @return 按放入顺序排列的只读物品列表
+     */
+    List<Item> getItems()
+    {
+        return Collections.unmodifiableList(items);
+    }
+
+    /**
+     * 确定玩家进入本房间后的实际落点。
+     *
+     * @return 普通房间返回自身
+     */
+    Room resolveArrival()
+    {
+        return this;
     }
 }
 

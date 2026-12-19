@@ -53,7 +53,7 @@ public final class DesignRegressionTest
         ByteArrayOutputStream messages = new ByteArrayOutputStream();
         try (PrintStream output = new PrintStream(messages)) {
             int status = Main.run(new StringReader(
-                    "go east extra\ngo\ngo north\nhelp now\nquit now extra\nlook\ngo east\nquit\ngo west\n"),
+                    "go east extra\ngo\ngo north\nhelp now\nquit now extra\nunknown\ngo east\nquit\ngo west\n"),
                     output, output);
             check(status == 0, "The game should continue until plain quit");
         }
@@ -108,7 +108,7 @@ public final class DesignRegressionTest
                     output, state, registry);
             game.play();
         }
-        checkInOrder(messages.toString(), "Your command words are:", "go  quit  help  inspect",
+        checkInOrder(messages.toString(), "Your command words are:", "go  quit  help  look  back  inspect",
                 "Inspect: campus", "Good bye.");
     }
 

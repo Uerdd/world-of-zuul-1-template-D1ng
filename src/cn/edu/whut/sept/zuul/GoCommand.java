@@ -47,7 +47,11 @@ final class GoCommand implements GameAction
 
         // 只有找到可用出口后，才更新玩家位置。
         state.moveTo(destination);
-        output.println(destination.getLongDescription());
+        Room arrival = state.getCurrentRoom();
+        if (arrival != destination) {
+            output.println("You enter a teleport room and are sent somewhere else.");
+        }
+        output.println(arrival.getLongDescription());
         return false;
     }
 }
