@@ -40,11 +40,7 @@ final class LookCommand implements GameAction
         if (items.isEmpty()) {
             output.println("There are no items here.");
         } else {
-            output.println("Items:");
-            for (Item item : items) {
-                output.println("- " + item.getName() + ": " + item.getDescription()
-                        + " (" + item.getWeightGrams() + " g)");
-            }
+            ItemDisplay.print(output, "Items", items);
         }
         return false;
     }

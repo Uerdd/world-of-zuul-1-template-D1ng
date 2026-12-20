@@ -14,14 +14,10 @@ public class Game
 {
     /** 逐行读取玩家的命令。 */
     private final BufferedReader input;
-    /** 接收欢迎信息、输入提示和分派结果。 */
+    /** 接收终端提示。 */
     private final PrintStream output;
-    /** 负责将一行输入解析为命令。 */
-    private final Parser parser = new Parser();
-    /** 保存命令词与处理器的对应关系。 */
-    private final CommandWords registry;
-    /** 持有玩家当前位置。 */
-    private final GameState state;
+    /** 与其他界面共享的游戏会话。 */
+    private final GameSession session;
 
     /**
      * 使用指定的输入、输出、状态和命令表创建游戏。
@@ -35,8 +31,7 @@ public class Game
     {
         this.input = new BufferedReader(input);
         this.output = output;
-        this.state = state;
-        this.registry = registry;
+        this.session = new GameSession(state, registry, output);
     }
 
     /**
@@ -46,7 +41,7 @@ public class Game
      */
     public void play() throws IOException
     {
-        printWelcome();
+        session.welcome();
 
         while (true) {
             output.print("> ");
@@ -57,39 +52,10 @@ public class Game
                 output.println();
                 break;
             }
-            if (processCommand(parser.parse(line))) {
+            if (session.execute(line)) {
                 break;
             }
         }
-        output.println("Thank you for playing.  Good bye.");
-    }
-
-    /**
-     * 输出欢迎信息和玩家所在房间。
-     */
-    private void printWelcome()
-    {
-        output.println();
-        output.println("Welcome to the World of Zuul!");
-        output.println("World of Zuul is a new, incredibly boring adventure game.");
-        output.println("Type 'help' if you need help.");
-        output.println();
-        output.println(state.getCurrentRoom().getLongDescription());
-    }
-
-    /**
-     * 根据命令词查找处理器并执行。
-     *
-     * @param command 解析得到的命令及参数
-     * @return 游戏应退出时返回 {@code true}，否则返回 {@code false}
-     */
-    private boolean processCommand(Command command)
-    {
-        GameAction action = registry.find(command.getCommandWord());
-        if (action == null) {
-            output.println("I don't know what you mean...");
-            return false;
-        }
-        return action.execute(command);
+        session.goodbye();
     }
 }

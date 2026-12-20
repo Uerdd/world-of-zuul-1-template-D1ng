@@ -1,17 +1,21 @@
 package cn.edu.whut.sept.zuul;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
 
 /**
  * 该类是当前一局游戏的位置状态，保存玩家位置和成功移动的历史。
  */
 final class GameState
 {
-    /** 玩家当前所在的房间。 */
-    private Room currentRoom;
+    /** 当前会话的玩家。 */
+    private final Player player;
     /** 栈顶保存最近一次成功移动前的位置。 */
     private final Deque<Room> history = new ArrayDeque<>();
+    /** 最近一次位置变化是否由传送房间触发。 */
+    private boolean teleported;
 
     /**
      * 以指定房间初始化玩家位置。
@@ -20,7 +24,34 @@ final class GameState
      */
     GameState(Room startingRoom)
     {
-        currentRoom = startingRoom;
+        this(new Player("Traveler", startingRoom));
+    }
+
+    /**
+     * 建立此玩家的移动会话。
+     *
+     * @param player 当前玩家
+     */
+    GameState(Player player)
+    {
+        this.player = player;
+    }
+
+    /** @return 当前玩家 */
+    Player player() { return player; }
+
+    /** @return 从最近到最早排列的回退记录副本 */
+    List<Room> history() { return new ArrayList<>(history); }
+
+    /**
+     * 恢复从最近到最早排列的回退记录。
+     *
+     * @param rooms 存档中的历史房间
+     */
+    void restoreHistory(List<Room> rooms)
+    {
+        history.clear();
+        history.addAll(rooms);
     }
 
     /**
@@ -30,7 +61,13 @@ final class GameState
      */
     Room getCurrentRoom()
     {
-        return currentRoom;
+        return player.room();
+    }
+
+    /** @return 最近一次位置变化是否触发了传送 */
+    boolean lastMoveTeleported()
+    {
+        return teleported;
     }
 
     /**
@@ -41,9 +78,10 @@ final class GameState
     void moveTo(Room destination)
     {
         Room arrival = destination.resolveArrival();
+        teleported = arrival != destination;
         // 自动传送和进入传送房间共用同一条移动记录。
-        history.push(currentRoom);
-        currentRoom = arrival;
+        history.push(player.room());
+        player.enter(arrival);
     }
 
     /**
@@ -57,7 +95,8 @@ final class GameState
         if (previous == null) {
             return false;
         }
-        currentRoom = previous;
+        teleported = false;
+        player.enter(previous);
         return true;
     }
 }

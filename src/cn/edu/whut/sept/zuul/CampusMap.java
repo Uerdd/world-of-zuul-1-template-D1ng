@@ -1,37 +1,29 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
 
-/**
- * 该类是默认校园地图的构建器，负责安排地点、出口和初始物品。
- */
-final class CampusMap
-{
-    /** 校园地图通过静态方法创建。 */
-    private CampusMap()
-    {
-    }
+/** 该类是校园地图工厂及房间编号表，供寻路和存档使用。 */
+final class CampusMap {
+    private final Map<String, Room> rooms = new LinkedHashMap<>();
 
-    /**
-     * 创建一份校园地图。
-     *
-     * @return 作为游戏起点的大学正门外
-     */
-    static Room createStartRoom()
-    {
-        Room outside = new Room("outside the main entrance of the university");
-        Room theater = new Room("in a lecture theater");
-        Room pub = new Room("in the campus pub");
-        Room lab = new Room("in a computing lab");
-        Room office = new Room("in the computing admin office");
-        Room teleport = new TeleportRoom("in the campus teleport room",
-                Arrays.asList(outside, theater, pub, office));
+    /** 构建一份独立的地图及其起始物品。 */
+    CampusMap() {
+        Room outside = add("entrance", new Room("outside the main entrance of the university"));
+        Room theater = add("theater", new Room("in a lecture theater"));
+        Room pub = add("pub", new Room("in the campus pub"));
+        Room lab = add("lab", new Room("in a computing lab"));
+        Room office = add("office", new Room("in the computing admin office"));
+        Room teleport = add("teleport", new TeleportRoom("in the campus teleport room",
+                Arrays.asList(outside, theater, pub, office)));
 
-        // 每次登记的是单向出口，双向通行需要分别设置两个房间。
         outside.setExit("east", theater);
         outside.setExit("south", lab);
         outside.setExit("west", pub);
-
         theater.setExit("west", outside);
         pub.setExit("east", outside);
         lab.setExit("north", outside);
@@ -43,7 +35,42 @@ final class CampusMap
         outside.addItem(new Item("leaflet", "A leaflet about today's campus activities.", 10));
         theater.addItem(new Item("notebook", "A notebook left on a seat.", 250));
         lab.addItem(new Item("flashlight", "A small flashlight by the lab door.", 180));
+        List<Room> ordinary = Arrays.asList(outside, theater, pub, lab, office);
+        ordinary.get(new Random().nextInt(ordinary.size())).addItem(
+                new Item("magic cookie", "A magic cookie that increases carrying capacity.", 20, 250));
+    }
 
-        return outside;
+    /** @return 为兼容既有命令行入口创建的新地图起点 */
+    static Room createStartRoom() { return new CampusMap().start(); }
+
+    /** @return 校园起点 */
+    Room start() { return room("entrance"); }
+
+    /** @return 已登记的房间编号 */
+    List<String> ids() { return new ArrayList<>(rooms.keySet()); }
+
+    /** 用固定编号查找房间。 */
+    Room room(String id) {
+        Room room = rooms.get(id);
+        if (room == null) {
+            throw new IllegalArgumentException("Unknown room: " + id);
+        }
+        return room;
+    }
+
+    /** 将房间引用转回其存档编号。 */
+    String id(Room room) {
+        for (Map.Entry<String, Room> entry : rooms.entrySet()) {
+            if (entry.getValue() == room) {
+                return entry.getKey();
+            }
+        }
+        throw new IllegalArgumentException("Room is outside the campus");
+    }
+
+    /** 将房间加入地图并返回该对象。 */
+    private Room add(String id, Room room) {
+        rooms.put(id, room);
+        return room;
     }
 }

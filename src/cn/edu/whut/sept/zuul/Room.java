@@ -88,6 +88,12 @@ public class Room
         return exits.get(direction);
     }
 
+    /** @return 当前房间可用的方向集合，只读 */
+    Set<String> exitDirections()
+    {
+        return Collections.unmodifiableSet(exits.keySet());
+    }
+
     /**
      * 向房间放入一件物品。
      *
@@ -107,6 +113,39 @@ public class Room
     List<Item> getItems()
     {
         return Collections.unmodifiableList(items);
+    }
+
+    /**
+     * 查找第一件同名物品。
+     *
+     * @param name 要查找的物品名
+     * @return 匹配的物品，找不到时返回 {@code null}
+     */
+    Item findItem(String name)
+    {
+        return items.stream().filter(item -> item.getName().equalsIgnoreCase(name))
+                .findFirst().orElse(null);
+    }
+
+    /**
+     * 移除已成功拾取的物品。
+     *
+     * @param item 被移走的物品
+     */
+    void removeItem(Item item)
+    {
+        items.remove(item);
+    }
+
+    /**
+     * 恢复存档中的房间物品。
+     *
+     * @param savedItems 该房间保存的物品列表
+     */
+    void restoreItems(List<Item> savedItems)
+    {
+        items.clear();
+        items.addAll(savedItems);
     }
 
     /**

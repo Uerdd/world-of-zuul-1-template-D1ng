@@ -108,7 +108,8 @@ public final class DesignRegressionTest
                     output, state, registry);
             game.play();
         }
-        checkInOrder(messages.toString(), "Your command words are:", "go  quit  help  look  back  inspect",
+        checkInOrder(messages.toString(), "Your command words are:",
+                "go  quit  help  look  back  take  drop  items  eat  inspect",
                 "Inspect: campus", "Good bye.");
     }
 

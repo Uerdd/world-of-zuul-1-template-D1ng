@@ -13,6 +13,8 @@ final class Item
     private final String description;
     /** 以克为单位的物品重量。 */
     private final int weightGrams;
+    /** 食用后增加的负重，普通物品为零。 */
+    private final int capacityBonus;
 
     /**
      * 创建一件物品。
@@ -25,12 +27,19 @@ final class Item
      */
     Item(String name, String description, int weightGrams)
     {
+        this(name, description, weightGrams, 0);
+    }
+
+    /** 创建可以提升负重的物品，或从存档恢复物品。 */
+    Item(String name, String description, int weightGrams, int capacityBonus)
+    {
         this.name = Objects.requireNonNull(name, "name");
         this.description = Objects.requireNonNull(description, "description");
-        if (weightGrams < 0) {
-            throw new IllegalArgumentException("Item weight cannot be negative");
+        if (weightGrams < 0 || capacityBonus < 0) {
+            throw new IllegalArgumentException("Item weight and bonus cannot be negative");
         }
         this.weightGrams = weightGrams;
+        this.capacityBonus = capacityBonus;
     }
 
     /** @return 物品名称 */
@@ -49,5 +58,11 @@ final class Item
     int getWeightGrams()
     {
         return weightGrams;
+    }
+
+    /** @return 食用后增加的负重 */
+    int capacityBonus()
+    {
+        return capacityBonus;
     }
 }

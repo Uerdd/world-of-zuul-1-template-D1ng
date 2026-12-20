@@ -55,6 +55,10 @@ public class Main {
         registry.register("help", new HelpCommand(registry, output));
         registry.register("look", new LookCommand(state, output));
         registry.register("back", new BackCommand(state, output));
+        registry.register("take", new TakeCommand(state, output));
+        registry.register("drop", new DropCommand(state, output));
+        registry.register("items", new ItemsCommand(state, output));
+        registry.register("eat", new EatCommand(state, output));
         return registry;
     }
 }
