@@ -40,7 +40,7 @@ import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 
-/** 单机探险界面，复用命令会话及存档服务。 */
+/** 该类是单机探险的 Swing 界面，负责连接地图、游戏会话和存档服务。 */
 final class SwingGameView {
     private static final Color PAGE = new Color(237, 243, 238);
     private static final Color PAPER = new Color(253, 253, 247);
@@ -161,6 +161,7 @@ final class SwingGameView {
         window.setVisible(true);
     }
 
+    /** @return 显示游戏名称、玩家和当前位置的窗口顶部区域 */
     private JPanel header() {
         JPanel header = new JPanel(new BorderLayout(24, 0));
         header.setBackground(TEAL);
@@ -178,6 +179,7 @@ final class SwingGameView {
         return header;
     }
 
+    /** @return 包含地图、侧栏、消息日志和命令输入区的主面板 */
     private JPanel workspace() {
         JPanel content = new JPanel(new GridBagLayout());
         content.setOpaque(false);
@@ -208,6 +210,7 @@ final class SwingGameView {
         return content;
     }
 
+    /** @return 包含校园地图和移动提示的面板 */
     private JPanel mapCard() {
         JPanel card = card("校园地图");
         card.add(campus, BorderLayout.CENTER);
@@ -219,6 +222,7 @@ final class SwingGameView {
         return card;
     }
 
+    /** @return 显示附近物品、背包、负重和操作按钮的侧栏 */
     private JPanel sidebar() {
         JPanel sidebar = new JPanel();
         sidebar.setOpaque(false);
@@ -273,6 +277,7 @@ final class SwingGameView {
         return container;
     }
 
+    /** @return 包含命令输入框和发送按钮的面板 */
     private JPanel commandBar() {
         JPanel bar = new JPanel(new BorderLayout(10, 4));
         bar.setOpaque(false);
@@ -286,6 +291,7 @@ final class SwingGameView {
         return bar;
     }
 
+    /** 将快捷按钮、命令输入、物品选中和字号选择绑定到对应操作。 */
     private void bindActions() {
         back.addActionListener(event -> runCommand("back"));
         look.addActionListener(event -> runCommand("look"));
@@ -303,6 +309,12 @@ final class SwingGameView {
         sizes.addActionListener(event -> changeFont());
     }
 
+    /**
+     * 针对所选物品提交指定命令。
+     *
+     * @param verb 物品操作的命令词
+     * @param list 提供当前选中物品的列表
+     */
     private void runSelected(String verb, JList<Item> list) {
         Item selected = list.getSelectedValue();
         if (selected != null) {
@@ -310,7 +322,11 @@ final class SwingGameView {
         }
     }
 
-    /** 执行实际游戏命令并在后台保存，界面使用保存后的结果刷新。 */
+    /**
+     * 执行实际游戏命令并在后台保存，界面在命令执行和保存完成后刷新。
+     *
+     * @param command 玩家输入或快捷操作生成的完整命令
+     */
     private void runCommand(String command) {
         if (busy || command.trim().isEmpty()) {
             return;
@@ -322,6 +338,7 @@ final class SwingGameView {
         status.setText("保存中…");
         input.setText("");
         output.append("\n› " + command + "\n");
+        // 执行命令及写入数据库放在后台，窗口组件在 done() 中刷新。
         new SwingWorker<Boolean, Void>() {
             @Override
             protected Boolean doInBackground() throws SQLException {
@@ -359,6 +376,11 @@ final class SwingGameView {
         }.execute();
     }
 
+    /**
+     * 显示保存失败的原因，解除界面的忙碌状态并取消待执行的关闭操作。
+     *
+     * @param error 保存失败的原因
+     */
     private void onSaveFailure(Throwable error) {
         busy = false;
         closeRequested = false;
@@ -367,6 +389,7 @@ final class SwingGameView {
         refreshState();
     }
 
+    /** 根据当前玩家状态刷新位置、负重和物品列表。 */
     private void refreshState() {
         Player player = state.player();
         location.setText(CampusMapPanel.roomName(map.id(player.room())));
@@ -379,6 +402,7 @@ final class SwingGameView {
         updateControls();
     }
 
+    /** 根据保存状态、移动历史及物品选择更新操作是否可用。 */
     private void updateControls() {
         campus.updateLocation(state.getCurrentRoom(), !busy);
         input.setEnabled(!busy);
@@ -433,6 +457,11 @@ final class SwingGameView {
         }.execute();
     }
 
+    /**
+     * 同步界面字号并更新地图、列表行高和窗口布局。
+     *
+     * @param size 界面基础字号
+     */
     private void applyFont(int size) {
         Font regular = new Font(FONT_FAMILY, Font.PLAIN, size);
         setFonts(window.getContentPane(), regular);
@@ -446,6 +475,12 @@ final class SwingGameView {
         window.repaint();
     }
 
+    /**
+     * 遍历组件树应用基础字体，并根据标题标记保留粗体样式。
+     *
+     * @param component 要更新的组件或容器
+     * @param regular 当前界面的基础字体
+     */
     private static void setFonts(Component component, Font regular) {
         if (component instanceof JComponent) {
             JComponent widget = (JComponent) component;
@@ -459,12 +494,19 @@ final class SwingGameView {
         }
     }
 
+    /** 将命令输出追加到日志，清空缓冲区并滚动到最新消息。 */
     private void appendMessages() {
         output.append(new String(messages.toByteArray(), StandardCharsets.UTF_8));
         messages.reset();
         output.setCaretPosition(output.getDocument().getLength());
     }
 
+    /**
+     * 创建带标题的界面面板。
+     *
+     * @param heading 显示在面板顶部的标题
+     * @return 已设置边框和标题的面板
+     */
     private static JPanel card(String heading) {
         JPanel panel = new JPanel(new BorderLayout(0, 9));
         panel.setBackground(PAPER);
@@ -476,12 +518,26 @@ final class SwingGameView {
         return panel;
     }
 
+    /**
+     * 创建带指定文字颜色的标签。
+     *
+     * @param value 标签内容
+     * @param foreground 文字颜色
+     * @return 已设置颜色的文本标签
+     */
     private static JLabel label(String value, Color foreground) {
         JLabel label = new JLabel(value);
         label.setForeground(foreground);
         return label;
     }
 
+    /**
+     * 创建使用统一界面样式的按钮。
+     *
+     * @param title 按钮上显示的文字
+     * @param primary 是否采用主操作按钮的高亮底色
+     * @return 已设置界面样式的按钮
+     */
     private static JButton button(String title, boolean primary) {
         JButton button = new JButton(title);
         button.setBackground(primary ? WARM : BUTTON);
@@ -494,6 +550,12 @@ final class SwingGameView {
         return button;
     }
 
+    /**
+     * 将操作按钮按数量排列为一行或两行。
+     *
+     * @param buttons 按显示顺序传入的按钮
+     * @return 包含这些按钮的透明面板
+     */
     private static JPanel buttonRow(JButton... buttons) {
         JPanel row = new JPanel(new GridLayout(buttons.length > 2 ? 2 : 1, 0, 6, 6));
         row.setOpaque(false);
@@ -503,6 +565,12 @@ final class SwingGameView {
         return row;
     }
 
+    /**
+     * 给组件添加使用统一配色的纵向滚动区域。
+     *
+     * @param child 放入滚动区域的内容组件
+     * @return 包装内容组件的滚动面板
+     */
     private static JScrollPane scroll(Component child) {
         JScrollPane pane = new JScrollPane(child);
         pane.setBorder(BorderFactory.createEmptyBorder());
@@ -517,6 +585,13 @@ final class SwingGameView {
         return pane;
     }
 
+    /**
+     * 创建显示物品名称、重量和描述提示的单选列表。
+     *
+     * @param model 列表的物品数据模型
+     * @param accessibleName 辅助技术用于识别列表的名称
+     * @return 可供玩家选择物品的列表
+     */
     private static JList<Item> itemList(DefaultListModel<Item> model, String accessibleName) {
         JList<Item> list = new JList<>(model);
         list.setBackground(PAPER);
@@ -538,6 +613,13 @@ final class SwingGameView {
         return list;
     }
 
+    /**
+     * 刷新物品列表。原物品仍存在时保留选中状态，否则选中首项。
+     *
+     * @param list 显示物品的列表组件
+     * @param model 承载列表内容的模型
+     * @param items 更新后的物品清单
+     */
     private static void setItems(JList<Item> list, DefaultListModel<Item> model, List<Item> items) {
         Item selected = list.getSelectedValue();
         model.clear();
@@ -549,6 +631,12 @@ final class SwingGameView {
         }
     }
 
+    /**
+     * 将存档字号匹配到界面提供的字号选项。
+     *
+     * @param size 从存档读取的字号
+     * @return 与存档字号最接近的可选字号
+     */
     private static int closestSize(int size) {
         int closest = GameStore.DEFAULT_FONT_SIZE;
         for (int candidate : new int[] {22, 26, 30, 34, 38}) {
@@ -559,6 +647,7 @@ final class SwingGameView {
         return closest;
     }
 
+    /** @return 系统可用的中文界面字体名称，没有首选字体时返回通用无衬线字体 */
     private static String chooseFontFamily() {
         List<String> fonts = Arrays.asList(
                 GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());

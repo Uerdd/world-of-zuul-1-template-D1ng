@@ -11,7 +11,7 @@ import java.awt.geom.Point2D;
 import java.awt.geom.QuadCurve2D;
 import java.util.Random;
 
-/** 校园场景的 Java2D 插画，包括建筑、步道和背包探险者。 */
+/** 该类是校园场景的 Java2D 绘制工具，负责绘制建筑、步道和背包探险者。 */
 final class CampusArtwork {
     private static final Color INK = color(58, 72, 57);
     private static final Route[] ROUTES = {
@@ -22,9 +22,14 @@ final class CampusArtwork {
         new Route("lab", "teleport", 553, 510, 365, 488, 198, 548)
     };
 
+    /** 该绘图工具仅通过静态方法使用。 */
     private CampusArtwork() { }
 
-    /** 绘制静态场景。 */
+    /**
+     * 绘制静态场景。
+     *
+     * @param g 校园背景的绘图上下文
+     */
     static void paintLandscape(Graphics2D g) {
         g.setPaint(new GradientPaint(0, 10, color(221, 239, 178), 900, 610, color(149, 197, 142)));
         g.fillRect(0, 0, 1120, 610);
@@ -73,6 +78,20 @@ final class CampusArtwork {
         tree(g, 1073, 626, 1.32, true);
     }
 
+    /**
+     * 以三次贝塞尔曲线为上边界绘制一块草地。
+     *
+     * @param g 场景的绘图上下文
+     * @param shade 草地填充色
+     * @param x0 曲线起点的横坐标
+     * @param y0 曲线起点的纵坐标
+     * @param x1 第一控制点的横坐标
+     * @param y1 第一控制点的纵坐标
+     * @param x2 第二控制点的横坐标
+     * @param y2 第二控制点的纵坐标
+     * @param x3 曲线终点的横坐标
+     * @param y3 曲线终点的纵坐标
+     */
     private static void grassBank(Graphics2D g, Color shade, double x0, double y0, double x1, double y1,
             double x2, double y2, double x3, double y3) {
         Path2D.Double bank = new Path2D.Double();
@@ -84,6 +103,11 @@ final class CampusArtwork {
         g.fill(bank);
     }
 
+    /**
+     * 用固定种子生成草地纹理，使每次绘制的分布一致。
+     *
+     * @param g 场景的绘图上下文
+     */
     private static void scatterGrass(Graphics2D g) {
         Random dots = new Random(74);
         for (int index = 0; index < 380; index++) {
@@ -98,6 +122,13 @@ final class CampusArtwork {
         }
     }
 
+    /**
+     * 在基准点附近绘制池塘、水纹和睡莲。
+     *
+     * @param g 场景的绘图上下文
+     * @param x 绘制基准点的横坐标
+     * @param y 绘制基准点的纵坐标
+     */
     private static void pond(Graphics2D g, int x, int y) {
         oval(g, color(128, 171, 123), x - 75, y - 37, 155, 88);
         oval(g, color(224, 223, 156), x - 77, y - 45, 151, 86);
@@ -109,6 +140,13 @@ final class CampusArtwork {
         oval(g, color(255, 187, 166), x - 36, y + 4, 7, 6);
     }
 
+    /**
+     * 沿既定路线绘制小径、边缘阴影和石块。
+     *
+     * @param g 场景的绘图上下文
+     * @param curve 描述小径中心线的二次贝塞尔曲线
+     * @param outer 是否使用较宽的外侧小径样式
+     */
     private static void path(Graphics2D g, QuadCurve2D.Double curve, boolean outer) {
         g.setColor(new Color(117, 151, 102, 95));
         g.setStroke(new BasicStroke(outer ? 62 : 54, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -125,6 +163,13 @@ final class CampusArtwork {
         }
     }
 
+    /**
+     * 绘制以入口位置为基准的大学正门。
+     *
+     * @param g 场景的绘图上下文
+     * @param x 绘制基准点的横坐标
+     * @param y 绘制基准点的纵坐标
+     */
     private static void gate(Graphics2D g, int x, int y) {
         oval(g, new Color(56, 88, 57, 63), x - 110, y - 2, 218, 25);
         rect(g, color(169, 140, 112), x - 104, y - 52, 30, 62);
@@ -147,6 +192,18 @@ final class CampusArtwork {
         }
     }
 
+    /**
+     * 使用可配置的配色和比例绘制校园建筑。
+     *
+     * @param g 场景的绘图上下文
+     * @param x 绘制基准点的横坐标
+     * @param y 绘制基准点的纵坐标
+     * @param size 建筑相对于原始造型的缩放比例
+     * @param wall 墙面主色
+     * @param roof 屋顶主色
+     * @param windows 正面一排窗户的数量
+     * @param stone 是否绘制砖石细节
+     */
     private static void manor(Graphics2D g, int x, int y, double size, Color wall, Color roof, int windows,
             boolean stone) {
         AffineTransform saved = g.getTransform();
@@ -185,6 +242,13 @@ final class CampusArtwork {
         g.setTransform(saved);
     }
 
+    /**
+     * 绘制计算机实验室。
+     *
+     * @param g 场景的绘图上下文
+     * @param x 绘制基准点的横坐标
+     * @param y 绘制基准点的纵坐标
+     */
     private static void lab(Graphics2D g, int x, int y) {
         oval(g, new Color(45, 80, 58, 64), x - 110, y - 8, 225, 29);
         poly(g, color(102, 137, 115), x + 88, y - 91, x + 115, y - 115, x + 115, y - 25, x + 88, y + 5);
@@ -206,6 +270,13 @@ final class CampusArtwork {
         rect(g, color(227, 226, 171), x - 28, y + 5, 53, 6);
     }
 
+    /**
+     * 绘制传送室和入口光效。
+     *
+     * @param g 场景的绘图上下文
+     * @param x 绘制基准点的横坐标
+     * @param y 绘制基准点的纵坐标
+     */
     private static void portal(Graphics2D g, int x, int y) {
         oval(g, new Color(48, 93, 72, 82), x - 59, y - 6, 117, 28);
         oval(g, color(101, 148, 133), x - 53, y - 21, 106, 35);
@@ -222,6 +293,15 @@ final class CampusArtwork {
         }
     }
 
+    /**
+     * 绘制建筑窗户的边框、玻璃和分隔线。
+     *
+     * @param g 场景的绘图上下文
+     * @param x 窗户左上角的横坐标
+     * @param y 窗户左上角的纵坐标
+     * @param w 窗户宽度
+     * @param h 窗户高度
+     */
     private static void window(Graphics2D g, int x, int y, int w, int h) {
         rect(g, color(107, 104, 79), x - 2, y - 2, w + 4, h + 5);
         rect(g, color(111, 164, 161), x, y, w, h);
@@ -230,6 +310,15 @@ final class CampusArtwork {
         rect(g, color(247, 227, 177), x - 4, y + h, w + 8, 4);
     }
 
+    /**
+     * 绘制树干、树冠和树下阴影。
+     *
+     * @param g 场景的绘图上下文
+     * @param x 绘制基准点的横坐标
+     * @param y 绘制基准点的纵坐标
+     * @param size 树木的缩放比例
+     * @param yellow 是否使用偏黄的树冠配色
+     */
     private static void tree(Graphics2D g, int x, int y, double size, boolean yellow) {
         AffineTransform saved = g.getTransform();
         g.translate(x, y);
@@ -250,6 +339,13 @@ final class CampusArtwork {
         g.setTransform(saved);
     }
 
+    /**
+     * 在指定位置附近绘制一簇花朵。
+     *
+     * @param g 场景的绘图上下文
+     * @param x 绘制基准点的横坐标
+     * @param y 绘制基准点的纵坐标
+     */
     private static void flowers(Graphics2D g, int x, int y) {
         for (int i = 0; i < 8; i++) {
             int px = x + i * 5;
@@ -259,7 +355,13 @@ final class CampusArtwork {
         }
     }
 
-    /** 在人物脚下标明当前地点。 */
+    /**
+     * 用椭圆标记玩家所在的地点。
+     *
+     * @param g 场景的绘图上下文
+     * @param x 绘制基准点的横坐标
+     * @param y 绘制基准点的纵坐标
+     */
     static void marker(Graphics2D g, double x, double y) {
         oval(g, new Color(255, 232, 147, 193), x - 30, y - 7, 60, 16);
         g.setColor(new Color(255, 248, 209, 227));
@@ -267,7 +369,14 @@ final class CampusArtwork {
         g.draw(new Ellipse2D.Double(x - 30, y - 7, 60, 16));
     }
 
-    /** 绘制一个有帽子、背包和步态的探险者。 */
+    /**
+     * 绘制一个有帽子、背包和步态的探险者。
+     *
+     * @param g 场景的绘图上下文
+     * @param x 绘制基准点的横坐标
+     * @param y 绘制基准点的纵坐标
+     * @param step 当前帧的步态摆动值，零表示站立
+     */
     static void traveler(Graphics2D g, double x, double y, double step) {
         AffineTransform saved = g.getTransform();
         g.translate(x, y);
@@ -306,7 +415,14 @@ final class CampusArtwork {
         g.setTransform(saved);
     }
 
-    /** 传送落地时的短暂光圈。 */
+    /**
+     * 绘制传送落点的短暂光圈。
+     *
+     * @param g 场景的绘图上下文
+     * @param x 绘制基准点的横坐标
+     * @param y 绘制基准点的纵坐标
+     * @param intensity 光圈强度，绘制时限制为零到一
+     */
     static void arrivalGlow(Graphics2D g, double x, double y, double intensity) {
         int alpha = (int) (Math.max(0, Math.min(1, intensity)) * 145);
         oval(g, new Color(223, 255, 204, alpha), x - 54, y - 110, 108, 131);
@@ -315,7 +431,16 @@ final class CampusArtwork {
         g.draw(new Ellipse2D.Double(x - 47, y - 25, 94, 33));
     }
 
-    /** @return 指定时刻的步道坐标，非相邻地点采用直线 */
+    /**
+     * 计算探险者在当前帧应显示的位置。
+     *
+     * @param from 起始地点编号
+     * @param to 目标地点编号
+     * @param start 用于直线路径的起点坐标
+     * @param end 用于直线路径的终点坐标
+     * @param progress 归一化的移动进度，从零到一
+     * @return 对应的步道坐标，没有预设步道时返回直线插值坐标
+     */
     static Point2D.Double walkPoint(String from, String to, Point2D.Double start, Point2D.Double end,
             double progress) {
         for (Route route : ROUTES) {
@@ -325,28 +450,73 @@ final class CampusArtwork {
         return new Point2D.Double(start.x + (end.x - start.x) * progress, start.y + (end.y - start.y) * progress);
     }
 
+    /**
+     * 计算二次贝塞尔曲线上的一点。
+     *
+     * @param c 需要采样的曲线
+     * @param t 从起点到终点的归一化参数
+     * @return 对应参数的曲线坐标
+     */
     private static Point2D.Double point(QuadCurve2D.Double c, double t) {
         double u = 1 - t;
         return new Point2D.Double(u * u * c.x1 + 2 * u * t * c.ctrlx + t * t * c.x2,
                 u * u * c.y1 + 2 * u * t * c.ctrly + t * t * c.y2);
     }
 
+    /**
+     * 在指定的外接矩形内绘制填充椭圆。
+     *
+     * @param g 场景的绘图上下文
+     * @param fill 椭圆填充色
+     * @param x 外接矩形左上角的横坐标
+     * @param y 外接矩形左上角的纵坐标
+     * @param width 外接矩形宽度
+     * @param height 外接矩形高度
+     */
     private static void oval(Graphics2D g, Color fill, double x, double y, double width, double height) {
         g.setColor(fill);
         g.fill(new Ellipse2D.Double(x, y, width, height));
     }
 
+    /**
+     * 绘制填充矩形。
+     *
+     * @param g 场景的绘图上下文
+     * @param fill 矩形填充色
+     * @param x 矩形左上角的横坐标
+     * @param y 矩形左上角的纵坐标
+     * @param width 矩形宽度
+     * @param height 矩形高度
+     */
     private static void rect(Graphics2D g, Color fill, int x, int y, int width, int height) {
         g.setColor(fill);
         g.fillRect(x, y, width, height);
     }
 
+    /**
+     * 绘制带圆形端点的线段。
+     *
+     * @param g 场景的绘图上下文
+     * @param stroke 线段颜色
+     * @param width 线段宽度
+     * @param x1 起点的横坐标
+     * @param y1 起点的纵坐标
+     * @param x2 终点的横坐标
+     * @param y2 终点的纵坐标
+     */
     private static void line(Graphics2D g, Color stroke, float width, int x1, int y1, int x2, int y2) {
         g.setColor(stroke);
         g.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.drawLine(x1, y1, x2, y2);
     }
 
+    /**
+     * 按顶点顺序连接并填充多边形。
+     *
+     * @param g 场景的绘图上下文
+     * @param fill 多边形填充色
+     * @param points 按横坐标、纵坐标交替排列的顶点坐标
+     */
     private static void poly(Graphics2D g, Color fill, int... points) {
         Path2D.Double polygon = new Path2D.Double();
         polygon.moveTo(points[0], points[1]);
@@ -356,13 +526,34 @@ final class CampusArtwork {
         g.fill(polygon);
     }
 
+    /**
+     * 由 RGB 分量创建不透明颜色。
+     *
+     * @param red 红色分量，范围为 0 至 255
+     * @param green 绿色分量，范围为 0 至 255
+     * @param blue 蓝色分量，范围为 0 至 255
+     * @return 对应的颜色
+     */
     private static Color color(int red, int green, int blue) { return new Color(red, green, blue); }
 
+    /** 该类是一条预设校园步道，记录两个地点编号和移动所沿的曲线。 */
     private static final class Route {
         final String from;
         final String to;
         final QuadCurve2D.Double curve;
 
+        /**
+         * 建立两处地点间的弯曲步道。
+         *
+         * @param from 起始地点编号
+         * @param to 目标地点编号
+         * @param x1 起点的横坐标
+         * @param y1 起点的纵坐标
+         * @param cx 曲线控制点的横坐标
+         * @param cy 曲线控制点的纵坐标
+         * @param x2 终点的横坐标
+         * @param y2 终点的纵坐标
+         */
         Route(String from, String to, int x1, int y1, int cx, int cy, int x2, int y2) {
             this.from = from;
             this.to = to;

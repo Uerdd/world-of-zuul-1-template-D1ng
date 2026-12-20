@@ -24,13 +24,13 @@ import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.basic.BasicButtonUI;
 
-/** 可探索的校园场景。地图的交互复用游戏命令，动画跟随实际玩家位置。 */
+/** 该类是可交互的校园地图面板，复用游戏命令移动玩家，并按实际落点播放动画。 */
 final class CampusMapPanel extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final int SCENE_WIDTH = 1120;
     private static final int SCENE_HEIGHT = 610;
 
-    /** 坐标是各地点门前可以站立的位置。 */
+    /** 该枚举记录各地点的固定编号、显示名称与门前站立坐标。 */
     private enum Place {
         PUB("pub", "校园酒吧", 214, 416),
         ENTRANCE("entrance", "大学正门", 542, 245),
@@ -44,6 +44,14 @@ final class CampusMapPanel extends JPanel {
         final int x;
         final int y;
 
+        /**
+         * 定义地点在校园插画中的位置。
+         *
+         * @param id 地图使用的固定房间编号
+         * @param label 地图上显示的地点名称
+         * @param x 门前站立位置的横坐标
+         * @param y 门前站立位置的纵坐标
+         */
         Place(String id, String label, int x, int y) {
             this.id = id;
             this.label = label;
@@ -51,8 +59,16 @@ final class CampusMapPanel extends JPanel {
             this.y = y;
         }
 
+        /** @return 门前站立位置的坐标 */
         Point2D.Double position() { return new Point2D.Double(x, y); }
 
+        /**
+         * 根据房间编号查找对应的场景地点。
+         *
+         * @param id 地图使用的固定房间编号
+         * @return 与编号对应的场景地点
+         * @throws IllegalArgumentException 插画中没有为该编号定义地点
+         */
         static Place forId(String id) {
             for (Place place : values()) {
                 if (place.id.equals(id)) return place;
@@ -75,6 +91,12 @@ final class CampusMapPanel extends JPanel {
     private long startedAt;
     private int elapsed;
 
+    /**
+     * 创建校园地图的插画、建筑标签和移动交互。
+     *
+     * @param map 当前会话使用的校园地图
+     * @param navigate 用于提交移动命令的回调
+     */
     CampusMapPanel(CampusMap map, Consumer<String> navigate) {
         super(null);
         this.map = map;
@@ -127,6 +149,13 @@ final class CampusMapPanel extends JPanel {
         });
     }
 
+    /**
+     * 将面板上的点击坐标换算为插画坐标，并判断点中了哪个建筑。
+     *
+     * @param pixelX 相对于面板左侧的横向像素位置
+     * @param pixelY 相对于面板顶部的纵向像素位置
+     * @return 命中的建筑，点击在建筑范围之外时返回 {@code null}
+     */
     private Place buildingAt(int pixelX, int pixelY) {
         double x = pixelX * (double) SCENE_WIDTH / getWidth();
         double y = pixelY * (double) SCENE_HEIGHT / getHeight();
@@ -140,6 +169,11 @@ final class CampusMapPanel extends JPanel {
         return null;
     }
 
+    /**
+     * 预先绘制固定背景，供每一帧动画复用。
+     *
+     * @return 按场景原始尺寸绘制的校园背景
+     */
     private static BufferedImage createLandscape() {
         BufferedImage scene = new BufferedImage(SCENE_WIDTH, SCENE_HEIGHT, BufferedImage.TYPE_INT_RGB);
         Graphics2D art = scene.createGraphics();
@@ -152,6 +186,12 @@ final class CampusMapPanel extends JPanel {
         return scene;
     }
 
+    /**
+     * 给地图绑定方向键，当前房间有对应出口时才提交移动命令。
+     *
+     * @param key Swing 使用的按键名称
+     * @param direction 游戏命令使用的方向词
+     */
     private void bindDirection(String key, String direction) {
         getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(key), direction);
         getActionMap().put(direction, new AbstractAction() {
@@ -164,6 +204,11 @@ final class CampusMapPanel extends JPanel {
         });
     }
 
+    /**
+     * 面板可交互且有可用方向时提交移动命令。
+     *
+     * @param direction 出口方向，无法移动时为 {@code null}
+     */
     private void walk(String direction) {
         if (enabled && direction != null) {
             requestFocusInWindow();
@@ -171,7 +216,12 @@ final class CampusMapPanel extends JPanel {
         }
     }
 
-    /** 同步当前位置及可用出口，仅在实际房间变化时播放动画。 */
+    /**
+     * 同步当前位置及可用出口，仅在实际房间变化时播放动画。
+     *
+     * @param room 玩家当前所在的房间
+     * @param interactive 是否允许通过面板继续移动
+     */
     void updateLocation(Room room, boolean interactive) {
         Place next = Place.forId(map.id(room));
         if (current != null && current != next) {
@@ -200,11 +250,23 @@ final class CampusMapPanel extends JPanel {
         repaint();
     }
 
-    /** 衔接传送室入口和真实落点的动画，保留实际房间作为最终位置。 */
+    /**
+     * 衔接传送室入口和真实落点的动画，保留实际房间作为最终位置。
+     *
+     * @param from 玩家进入传送室之前所在的房间
+     * @param arrival 本次随机传送实际到达的房间
+     */
     void animateTeleport(Room from, Room arrival) {
         animateFrom(Place.forId(map.id(from)), Place.forId(map.id(arrival)), Place.TELEPORT);
     }
 
+    /**
+     * 记录本次移动路径并启动动画计时器。
+     *
+     * @param from 起始地点
+     * @param to 玩家实际到达的地点
+     * @param via 传送动画经过的传送室，普通移动时为 {@code null}
+     */
     private void animateFrom(Place from, Place to, Place via) {
         animationStart = from;
         current = to;
@@ -214,6 +276,7 @@ final class CampusMapPanel extends JPanel {
         animation.restart();
     }
 
+    /** 按已耗费时间推进动画，到达结束时刻后清理动画状态。 */
     private void tick() {
         elapsed = (int) ((System.nanoTime() - startedAt) / 1_000_000);
         if (elapsed >= (portal == null ? 640 : 1040)) {
@@ -224,13 +287,18 @@ final class CampusMapPanel extends JPanel {
         repaint();
     }
 
-    /** 使用统一的界面字号，标签按可用宽度适当收窄。 */
+    /**
+     * 使用统一的界面字号，标签按可用宽度适当收窄。
+     *
+     * @param font 游戏窗口当前使用的基础字体
+     */
     void applyFont(Font font) {
         labelFont = font.deriveFont(Font.BOLD);
         revalidate();
         repaint();
     }
 
+    /** 根据面板尺寸重新计算标签的像素坐标和字号。 */
     @Override
     public void doLayout() {
         for (Place place : Place.values()) {
@@ -246,6 +314,11 @@ final class CampusMapPanel extends JPanel {
         }
     }
 
+    /**
+     * 绘制静态校园背景、当前位置和探险者的当前动画帧。
+     *
+     * @param graphics Swing 提供的绘图上下文
+     */
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
@@ -267,6 +340,7 @@ final class CampusMapPanel extends JPanel {
                     position = CampusArtwork.walkPoint(animationStart.id, target.id,
                             animationStart.position(), target.position(), smooth);
                     step = Math.sin(elapsed / 45.0) * Math.min(1, 7 * (1 - progress));
+                    // 探险者走到传送室入口后直接出现在实际落点，再绘制落地光圈。
                     if (portal != null && elapsed >= 640) {
                         position = current.position();
                         CampusArtwork.arrivalGlow(art, position.x, position.y, 1 - (elapsed - 640) / 400.0);
@@ -279,13 +353,20 @@ final class CampusMapPanel extends JPanel {
         }
     }
 
+    /** 面板移出容器时停止动画计时器。 */
     @Override
     public void removeNotify() {
         animation.stop();
         super.removeNotify();
     }
 
-    /** @return 当前地图使用的房间显示名称 */
+    /**
+     * 查找地图界面显示的地点名称。
+     *
+     * @param id 地图使用的固定房间编号
+     * @return 当前地图使用的房间显示名称
+     * @throws IllegalArgumentException 插画中没有为该编号定义地点
+     */
     static String roomName(String id) {
         return Place.forId(id).label;
     }

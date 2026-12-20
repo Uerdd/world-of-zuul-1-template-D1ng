@@ -21,6 +21,7 @@ final class CampusMap {
         Room teleport = add("teleport", new TeleportRoom("in the campus teleport room",
                 Arrays.asList(outside, theater, pub, office)));
 
+        // 出口是有方向的，允许返回的路线需要分别登记两个方向。
         outside.setExit("east", theater);
         outside.setExit("south", lab);
         outside.setExit("west", pub);
@@ -36,6 +37,7 @@ final class CampusMap {
         theater.addItem(new Item("notebook", "A notebook left on a seat.", 250));
         lab.addItem(new Item("flashlight", "A small flashlight by the lab door.", 180));
         List<Room> ordinary = Arrays.asList(outside, theater, pub, lab, office);
+        // 饼干只放在普通地点，玩家可以直接前往并拾取它。
         ordinary.get(new Random().nextInt(ordinary.size())).addItem(
                 new Item("magic cookie", "A magic cookie that increases carrying capacity.", 20, 250));
     }
@@ -49,7 +51,13 @@ final class CampusMap {
     /** @return 已登记的房间编号 */
     List<String> ids() { return new ArrayList<>(rooms.keySet()); }
 
-    /** 用固定编号查找房间。 */
+    /**
+     * 用固定编号查找房间。
+     *
+     * @param id 地图中的固定房间编号
+     * @return 编号对应的房间
+     * @throws IllegalArgumentException 编号未在地图中登记
+     */
     Room room(String id) {
         Room room = rooms.get(id);
         if (room == null) {
@@ -58,7 +66,13 @@ final class CampusMap {
         return room;
     }
 
-    /** 将房间引用转回其存档编号。 */
+    /**
+     * 将房间引用转回其存档编号。
+     *
+     * @param room 在当前地图中登记的房间对象
+     * @return 房间对应的固定编号
+     * @throws IllegalArgumentException 房间对象未在当前地图中登记
+     */
     String id(Room room) {
         for (Map.Entry<String, Room> entry : rooms.entrySet()) {
             if (entry.getValue() == room) {
@@ -68,7 +82,13 @@ final class CampusMap {
         throw new IllegalArgumentException("Room is outside the campus");
     }
 
-    /** 将房间加入地图并返回该对象。 */
+    /**
+     * 将房间登记到地图中。
+     *
+     * @param id 用于地图查找和存档的固定编号
+     * @param room 要登记的房间
+     * @return 传入的房间对象
+     */
     private Room add(String id, Room room) {
         rooms.put(id, room);
         return room;

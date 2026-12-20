@@ -13,11 +13,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** 该类使用 SQLite 保存地图物品、玩家进度、界面设置及账号记录。 */
+/** 该类是基于 SQLite 的存档实现，负责保存地图物品、玩家进度、界面设置及账号记录。 */
 final class SqliteGameStore implements GameStore {
     private final String url;
 
-    /** 打开指定数据库，并创建缺少的数据表。 */
+    /**
+     * 打开指定数据库，并创建缺少的数据表。
+     *
+     * @param file SQLite 数据库文件路径
+     * @throws IOException 无法创建数据库的父目录
+     * @throws SQLException 无法打开数据库或创建数据表
+     */
     SqliteGameStore(Path file) throws IOException, SQLException {
         Path absolute = file.toAbsolutePath().normalize();
         Files.createDirectories(absolute.getParent());
@@ -32,7 +38,12 @@ final class SqliteGameStore implements GameStore {
         }
     }
 
-    /** 打开一个 JDBC 连接。 */
+    /**
+     * 打开一个 JDBC 连接。
+     *
+     * @return 由调用方负责关闭的数据库连接
+     * @throws SQLException 无法连接到数据库
+     */
     private Connection open() throws SQLException { return DriverManager.getConnection(url); }
 
     /** {@inheritDoc} */
@@ -85,6 +96,7 @@ final class SqliteGameStore implements GameStore {
     public void save(GameState state, CampusMap map) throws SQLException {
         Player player = state.player();
         try (Connection db = open()) {
+            // 玩家与地图的物品一起提交，避免一次拾取在存档里只更新其中一处。
             db.setAutoCommit(false);
             try (PreparedStatement record = db.prepareStatement(
                     "INSERT OR REPLACE INTO players VALUES (?, ?, ?)");
@@ -118,7 +130,12 @@ final class SqliteGameStore implements GameStore {
         }
     }
 
-    /** 保存地图的初始分布，供多人服务在重启时恢复。 */
+    /**
+     * 保存地图的物品分布，供多人服务在重启时恢复。
+     *
+     * @param map 待保存的校园地图
+     * @throws SQLException 无法保存地图物品
+     */
     void saveWorld(CampusMap map) throws SQLException {
         try (Connection db = open()) {
             db.setAutoCommit(false);
@@ -136,7 +153,13 @@ final class SqliteGameStore implements GameStore {
         }
     }
 
-    /** 在当前事务中保存各房间的物品。 */
+    /**
+     * 在当前事务中保存各房间的物品。
+     *
+     * @param db 当前事务使用的数据库连接
+     * @param map 待保存的校园地图
+     * @throws SQLException 无法写入地图存档标记或物品
+     */
     private void writeWorld(Connection db, CampusMap map) throws SQLException {
         try (Statement sql = db.createStatement()) {
             sql.executeUpdate("INSERT OR IGNORE INTO world VALUES (1)");
@@ -169,7 +192,15 @@ final class SqliteGameStore implements GameStore {
         }
     }
 
-    /** 保存首次注册的账号，名称已被使用时返回 false。 */
+    /**
+     * 保存首次注册的账号。
+     *
+     * @param name 待注册的账号名
+     * @param salt 该账号的盐值
+     * @param verifier 该账号的口令验证值
+     * @return 注册成功时返回 {@code true}，名称已被使用时返回 {@code false}
+     * @throws SQLException 无法写入账号记录
+     */
     boolean addAccount(String name, byte[] salt, byte[] verifier) throws SQLException {
         try (Connection db = open(); PreparedStatement insert = db.prepareStatement(
                 "INSERT OR IGNORE INTO accounts VALUES (?, ?, ?)")) {
@@ -180,7 +211,13 @@ final class SqliteGameStore implements GameStore {
         }
     }
 
-    /** 读取用于验证密码的账号记录。 */
+    /**
+     * 读取用于验证密码的账号记录。
+     *
+     * @param name 要查询的账号名
+     * @return 账号存在时返回其验证记录，否则返回空的 {@link Optional}
+     * @throws SQLException 无法查询账号记录
+     */
     Optional<AccountSecret> account(String name) throws SQLException {
         try (Connection db = open(); PreparedStatement query = db.prepareStatement(
                 "SELECT salt, verifier FROM accounts WHERE name = ?")) {
@@ -192,7 +229,15 @@ final class SqliteGameStore implements GameStore {
         }
     }
 
-    /** 读取房间或背包的物品。 */
+    /**
+     * 读取房间或背包的物品。
+     *
+     * @param db 用于查询存档的数据库连接
+     * @param kind 容器类型，{@code room} 表示房间，{@code player} 表示背包
+     * @param owner 房间编号或玩家名
+     * @return 按原顺序读取的物品清单
+     * @throws SQLException 无法读取物品存档
+     */
     private List<Item> readItems(Connection db, String kind, String owner) throws SQLException {
         List<Item> items = new ArrayList<>();
         try (PreparedStatement query = db.prepareStatement(
@@ -208,7 +253,15 @@ final class SqliteGameStore implements GameStore {
         return items;
     }
 
-    /** 在当前事务中替换容器的物品清单。 */
+    /**
+     * 在当前事务中替换容器的物品清单。
+     *
+     * @param db 当前事务使用的数据库连接
+     * @param kind 容器类型，{@code room} 表示房间，{@code player} 表示背包
+     * @param owner 房间编号或玩家名
+     * @param items 按保存顺序排列的物品
+     * @throws SQLException 无法删除旧物品记录或写入新记录
+     */
     private void writeItems(Connection db, String kind, String owner, List<Item> items) throws SQLException {
         try (PreparedStatement clear = db.prepareStatement("DELETE FROM items WHERE kind = ? AND owner = ?");
                 PreparedStatement insert = db.prepareStatement("INSERT INTO items VALUES (?, ?, ?, ?, ?, ?, ?)")) {

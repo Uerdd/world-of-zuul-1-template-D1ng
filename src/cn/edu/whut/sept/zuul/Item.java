@@ -30,7 +30,16 @@ final class Item
         this(name, description, weightGrams, 0);
     }
 
-    /** 创建可以提升负重的物品，或从存档恢复物品。 */
+    /**
+     * 创建可以提升负重的物品，或从存档恢复物品。
+     *
+     * @param name 物品名称
+     * @param description 可展示给玩家的描述
+     * @param weightGrams 物品重量，单位为克
+     * @param capacityBonus 食用后增加的负重，单位为克，普通物品为零
+     * @throws IllegalArgumentException 重量或负重增量为负数
+     * @throws NullPointerException 名称或描述为 {@code null}
+     */
     Item(String name, String description, int weightGrams, int capacityBonus)
     {
         this.name = Objects.requireNonNull(name, "name");

@@ -17,9 +17,19 @@ import javax.net.ssl.SSLSocketFactory;
 
 /** 该类是多人游戏的终端客户端，负责登录和转发玩家输入。 */
 final class OnlineClient {
+    /** 该客户端入口仅通过静态方法使用。 */
     private OnlineClient() { }
 
-    /** 建立连接，并使用用户名和口令注册或登录。 */
+    /**
+     * 建立连接，并使用用户名和口令注册或登录。
+     *
+     * @param host 服务器主机名或 IP 地址
+     * @param port 服务器监听的 TCP 端口
+     * @param name 玩家账号名
+     * @param register 为 {@code true} 时注册，否则登录已有账号
+     * @param tls 是否使用 TLS 建立连接
+     * @throws IOException 连接、身份验证或读写游戏消息失败
+     */
     static void run(String host, int port, String name, boolean register, boolean tls) throws IOException {
         BufferedReader keyboard = new BufferedReader(new InputStreamReader(System.in));
         try (Socket socket = connect(host, port, tls);
@@ -72,7 +82,15 @@ final class OnlineClient {
         }
     }
 
-    /** 远程连接要求 TLS 并验证服务器身份。 */
+    /**
+     * 建立客户端连接。远程连接要求 TLS 并验证服务器身份。
+     *
+     * @param host 服务器主机名或 IP 地址
+     * @param port 服务器监听的 TCP 端口
+     * @param tls 是否启用 TLS
+     * @return 可用于收发游戏消息的已连接套接字
+     * @throws IOException 连接模式不符合要求、无法连接或 TLS 握手失败
+     */
     private static Socket connect(String host, int port, boolean tls) throws IOException {
         InetAddress address = InetAddress.getByName(host);
         if (!tls && !address.isLoopbackAddress()) {

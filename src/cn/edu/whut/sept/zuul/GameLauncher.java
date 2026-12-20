@@ -10,6 +10,7 @@ import javax.swing.SwingUtilities;
 
 /** 该类是数据库模式的启动入口，负责选择多人服务、客户端或单机窗口。 */
 public final class GameLauncher {
+    /** 该启动类仅通过静态方法使用。 */
     private GameLauncher() { }
 
     /**
@@ -89,7 +90,13 @@ public final class GameLauncher {
         return Paths.get("data", "profiles", file + ".db");
     }
 
-    /** 校验用于多人连接的 TCP 端口。 */
+    /**
+     * 校验用于多人连接的 TCP 端口。
+     *
+     * @param value 命令行传入的端口文本
+     * @return 介于 1 和 65535 之间的端口号
+     * @throws IllegalArgumentException 端口文本无法解析或端口号超出范围
+     */
     private static int port(String value) {
         int port = Integer.parseInt(value);
         if (port < 1 || port > 65535) {
