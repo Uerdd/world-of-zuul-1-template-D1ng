@@ -6,12 +6,14 @@ import java.util.Deque;
 import java.util.List;
 
 /**
- * 该类是当前一局游戏的位置状态，保存玩家位置和成功移动的历史。
+ * 该类是当前一局游戏的状态，保存玩家位置、移动历史和探索进度。
  */
 final class GameState
 {
     /** 当前会话的玩家。 */
     private final Player player;
+    /** 当前玩家的校园探索记录。 */
+    private final ExplorationProgress progress;
     /** 栈顶保存最近一次成功移动前的位置。 */
     private final Deque<Room> history = new ArrayDeque<>();
     /** 最近一次位置变化是否由传送房间触发。 */
@@ -35,10 +37,13 @@ final class GameState
     GameState(Player player)
     {
         this.player = player;
+        progress = new ExplorationProgress(player.room());
     }
 
     /** @return 当前玩家 */
     Player player() { return player; }
+    /** @return 当前玩家的校园探索记录 */
+    ExplorationProgress progress() { return progress; }
 
     /** @return 从最近到最早排列的回退记录副本 */
     List<Room> history() { return new ArrayList<>(history); }
@@ -82,6 +87,9 @@ final class GameState
         // 自动传送和进入传送房间共用同一条移动记录。
         history.push(player.room());
         player.enter(arrival);
+        // 传送室入口也算探索过，玩家的实际位置仍然是传送落点。
+        progress.visit(destination);
+        progress.visit(arrival);
     }
 
     /**
@@ -97,6 +105,7 @@ final class GameState
         }
         teleported = false;
         player.enter(previous);
+        progress.visit(previous);
         return true;
     }
 }

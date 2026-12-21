@@ -21,8 +21,6 @@ import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.Timer;
-import javax.swing.border.EmptyBorder;
-import javax.swing.plaf.basic.BasicButtonUI;
 
 /** 该类是可交互的校园地图面板，复用游戏命令移动玩家，并按实际落点播放动画。 */
 final class CampusMapPanel extends JPanel {
@@ -107,17 +105,8 @@ final class CampusMapPanel extends JPanel {
         setFocusable(true);
         getAccessibleContext().setAccessibleName("校园地图，点击地点或按方向键移动");
         for (Place place : Place.values()) {
-            JButton pin = new JButton(place.label);
+            JButton pin = GameButtonUI.create(place.label, GameButtonUI.Style.MAP_CLOSED);
             pin.setName(place.id);
-            pin.setUI(new BasicButtonUI() {
-                @Override
-                protected void paintText(Graphics graphics, JComponent component,
-                        java.awt.Rectangle bounds, String text) {
-                    graphics.setColor(component.getForeground());
-                    graphics.drawString(text, bounds.x, bounds.y + graphics.getFontMetrics().getAscent());
-                }
-            });
-            pin.setBorder(new EmptyBorder(5, 9, 5, 9));
             pin.addActionListener(event -> walk(exits.get(place)));
             labels.put(place, pin);
             add(pin);
@@ -239,11 +228,10 @@ final class CampusMapPanel extends JPanel {
         labels.forEach((place, pin) -> {
             boolean here = place == current;
             boolean reachable = exits.containsKey(place);
+            GameButtonUI.setStyle(pin, here ? GameButtonUI.Style.MAP_CURRENT
+                    : reachable ? GameButtonUI.Style.MAP_EXIT : GameButtonUI.Style.MAP_CLOSED);
             pin.setEnabled(enabled && reachable);
-            pin.setForeground(here || reachable ? new Color(51, 61, 46) : new Color(78, 90, 69));
-            pin.setBackground(here ? new Color(255, 222, 135)
-                    : reachable ? new Color(255, 247, 216) : new Color(232, 234, 206));
-            pin.setCursor(Cursor.getPredefinedCursor(reachable ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+            pin.setCursor(Cursor.getPredefinedCursor(pin.isEnabled() ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
             pin.setToolTipText(here ? "当前位置" : reachable ? "前往" + place.label : place.label);
             pin.getAccessibleContext().setAccessibleName(place.label + (here ? "，当前位置" : ""));
         });

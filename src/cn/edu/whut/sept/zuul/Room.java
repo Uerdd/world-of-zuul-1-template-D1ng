@@ -12,6 +12,8 @@ import java.util.Set;
  */
 public class Room
 {
+    /** 校园地图中的固定房间编号，自定义房间可以没有编号。 */
+    private final String campusId;
     /** 用于描述玩家所在位置的文字。 */
     private String description;
     /** 从出口方向到目的房间的映射。 */
@@ -26,8 +28,26 @@ public class Room
      */
     public Room(String description)
     {
+        this(null, description);
+    }
+
+    /**
+     * 创建带固定编号的校园房间。
+     *
+     * @param campusId 房间的地图编号
+     * @param description 显示给玩家的房间描述
+     */
+    Room(String campusId, String description)
+    {
+        this.campusId = campusId;
         this.description = description;
         exits = new HashMap<>();
+    }
+
+    /** @return 固定地图编号，自定义房间没有编号时返回 {@code null} */
+    String campusId()
+    {
+        return campusId;
     }
 
     /**

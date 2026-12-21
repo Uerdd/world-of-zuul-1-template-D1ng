@@ -20,8 +20,10 @@ import java.io.PrintStream;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Queue;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -36,6 +38,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.basic.BasicScrollBarUI;
@@ -48,7 +51,6 @@ final class SwingGameView {
     private static final Color MUTED = new Color(75, 100, 93);
     private static final Color LINE = new Color(202, 219, 209);
     private static final Color TEAL = new Color(12, 91, 75);
-    private static final Color WARM = new Color(253, 227, 168);
     private static final Color BUTTON = new Color(225, 238, 229);
     private static final Color ERROR = new Color(155, 53, 35);
     private static final String FONT_FAMILY = chooseFontFamily();
@@ -67,11 +69,13 @@ final class SwingGameView {
     private final JLabel title = label("World of Zuul", Color.WHITE);
     private final JLabel location = label("", INK);
     private final JLabel playerName = label("", MUTED);
+    private final JLabel localPerson = label("", MUTED);
     private final JLabel weight = label("", INK);
     private final JLabel status = label(" ", MUTED);
     private final JProgressBar load = new JProgressBar();
     private final DefaultListModel<Item> nearbyItems = new DefaultListModel<>();
     private final DefaultListModel<Item> carriedItems = new DefaultListModel<>();
+    private final Queue<String> celebrations = new ArrayDeque<>();
     private final JList<Item> nearby = itemList(nearbyItems, "房间物品");
     private final JList<Item> carried = itemList(carriedItems, "背包");
     private final JButton take = button("拾取", true);
@@ -79,13 +83,17 @@ final class SwingGameView {
     private final JButton dropAll = button("全部放下", false);
     private final JButton eat = button("吃饼干", false);
     private final JButton back = button("回退一步", false);
-    private final JButton look = button("查看房间", false);
-    private final JButton items = button("物品统计", false);
+    private final JButton look = button("查看", false);
+    private final JButton items = button("统计", false);
     private final JButton help = button("命令帮助", false);
+    private final JButton talk = button("交谈", false);
+    private final JButton quests = button("任务", false);
+    private final JButton achievements = button("成就", false);
     private final JButton quit = button("保存并退出", false);
     private final JButton send = button("执行", true);
     private boolean busy;
     private boolean closeRequested;
+    private boolean celebrationVisible;
 
     /**
      * 配置当前玩家的图形界面。
@@ -104,7 +112,7 @@ final class SwingGameView {
         } catch (UnsupportedEncodingException impossible) {
             throw new IllegalStateException(impossible);
         }
-        game = new GameSession(state, Main.createCommands(state, view), view);
+        game = new GameSession(state, Main.createCommands(state, view), view, this::queueCelebration);
         campus = new CampusMapPanel(map, this::runCommand);
 
         output.setEditable(false);
@@ -123,6 +131,10 @@ final class SwingGameView {
         load.setPreferredSize(new Dimension(120, 10));
         sizes.setToolTipText("调整整个窗口的字号");
         sizes.setSelectedItem(fontSize <= 18 ? GameStore.DEFAULT_FONT_SIZE : closestSize(fontSize));
+        look.setToolTipText("查看当前房间、出口和物品");
+        items.setToolTipText("统计房间物品与背包重量");
+        quests.setToolTipText("查看校园探索任务的完成情况");
+        achievements.setToolTipText("查看已解锁的校园探索成就");
 
         bindActions();
         JPanel root = new JPanel(new BorderLayout(0, 16));
@@ -233,8 +245,13 @@ final class SwingGameView {
         details.setOpaque(false);
         details.add(location);
         details.add(playerName);
+        details.add(localPerson);
         place.add(details, BorderLayout.CENTER);
-        place.add(buttonRow(look, items), BorderLayout.SOUTH);
+        JPanel actions = new JPanel(new GridLayout(2, 1, 0, 6));
+        actions.setOpaque(false);
+        actions.add(buttonRow(1, talk, look, items));
+        actions.add(buttonRow(quests, achievements));
+        place.add(actions, BorderLayout.SOUTH);
 
         JPanel room = card("房间物品");
         room.add(scroll(nearby), BorderLayout.CENTER);
@@ -297,6 +314,9 @@ final class SwingGameView {
         look.addActionListener(event -> runCommand("look"));
         items.addActionListener(event -> runCommand("items"));
         help.addActionListener(event -> runCommand("help"));
+        talk.addActionListener(event -> runCommand("talk"));
+        quests.addActionListener(event -> runCommand("quests"));
+        achievements.addActionListener(event -> runCommand("achievements"));
         quit.addActionListener(event -> runCommand("quit"));
         send.addActionListener(event -> runCommand(input.getText()));
         input.addActionListener(event -> runCommand(input.getText()));
@@ -389,11 +409,41 @@ final class SwingGameView {
         refreshState();
     }
 
+    /**
+     * 把后台产生的任务或成就通知放入界面队列。
+     *
+     * @param message 新完成的任务或成就说明
+     */
+    private void queueCelebration(String message) {
+        SwingUtilities.invokeLater(() -> {
+            celebrations.add(message);
+            showNextCelebration();
+        });
+    }
+
+    /** 按顺序显示尚未展示的庆祝弹窗。 */
+    private void showNextCelebration() {
+        if (celebrationVisible || celebrations.isEmpty() || !window.isShowing()) {
+            return;
+        }
+        celebrationVisible = true;
+        String message = celebrations.remove();
+        AchievementDialog popup = new AchievementDialog(window, message, output.getFont());
+        popup.showCelebration(() -> {
+            celebrationVisible = false;
+            showNextCelebration();
+        });
+    }
+
     /** 根据当前玩家状态刷新位置、负重和物品列表。 */
     private void refreshState() {
         Player player = state.player();
         location.setText(CampusMapPanel.roomName(map.id(player.room())));
         playerName.setText("玩家  " + player.name());
+        CampusPeople.Person person = CampusPeople.at(player.room());
+        localPerson.setVisible(person != null);
+        localPerson.setText(person == null ? "" : "可交谈  " + person.name);
+        talk.setToolTipText(person == null ? "此处没有可交谈人物" : "与" + person.name + "交谈");
         weight.setText(player.weight() + " / " + player.limit() + " 克");
         load.setMaximum(player.limit());
         load.setValue((int) player.weight());
@@ -409,9 +459,10 @@ final class SwingGameView {
         sizes.setEnabled(!busy);
         nearby.setEnabled(!busy);
         carried.setEnabled(!busy);
-        for (JButton button : new JButton[] {look, items, help, quit, send}) {
+        for (JButton button : new JButton[] {look, items, help, quests, achievements, quit, send}) {
             button.setEnabled(!busy);
         }
+        talk.setEnabled(!busy && CampusPeople.at(state.getCurrentRoom()) != null);
         back.setEnabled(!busy && !state.history().isEmpty());
         take.setEnabled(!busy && nearby.getSelectedValue() != null);
         drop.setEnabled(!busy && carried.getSelectedValue() != null);
@@ -539,14 +590,10 @@ final class SwingGameView {
      * @return 已设置界面样式的按钮
      */
     private static JButton button(String title, boolean primary) {
-        JButton button = new JButton(title);
-        button.setBackground(primary ? WARM : BUTTON);
-        button.setForeground(INK);
-        button.setOpaque(true);
-        button.setFocusPainted(false);
+        JButton button = GameButtonUI.create(title, primary ? GameButtonUI.Style.PRIMARY : GameButtonUI.Style.SECONDARY);
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        button.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(LINE),
-                new EmptyBorder(5, 10, 5, 10)));
+        button.addPropertyChangeListener("enabled", event -> button.setCursor(Cursor.getPredefinedCursor(
+                button.isEnabled() ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR)));
         return button;
     }
 
@@ -557,7 +604,18 @@ final class SwingGameView {
      * @return 包含这些按钮的透明面板
      */
     private static JPanel buttonRow(JButton... buttons) {
-        JPanel row = new JPanel(new GridLayout(buttons.length > 2 ? 2 : 1, 0, 6, 6));
+        return buttonRow(buttons.length > 2 ? 2 : 1, buttons);
+    }
+
+    /**
+     * 将操作按钮按指定行数排列。
+     *
+     * @param rows 按钮占用的行数
+     * @param buttons 按显示顺序传入的按钮
+     * @return 包含操作按钮的透明面板
+     */
+    private static JPanel buttonRow(int rows, JButton... buttons) {
+        JPanel row = new JPanel(new GridLayout(rows, 0, 6, 6));
         row.setOpaque(false);
         for (JButton button : buttons) {
             row.add(button);

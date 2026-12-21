@@ -35,6 +35,7 @@ final class TakeCommand implements GameAction {
         String name = String.join(" ", command.getArguments()).toLowerCase(Locale.ROOT);
         switch (player.take(name)) {
             case SUCCESS:
+                state.progress().collect(name);
                 output.println("Taken: " + name + ".");
                 break;
             case TOO_HEAVY:

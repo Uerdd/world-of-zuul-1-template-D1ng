@@ -24,7 +24,7 @@ final class TeleportRoom extends Room
      */
     TeleportRoom(String description, List<Room> destinations)
     {
-        super(description);
+        super("teleport", description);
         this.destinations = new ArrayList<>(destinations);
         if (this.destinations.isEmpty()) {
             throw new IllegalArgumentException("Teleport room needs a destination");

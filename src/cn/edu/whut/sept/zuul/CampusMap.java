@@ -13,12 +13,12 @@ final class CampusMap {
 
     /** 构建一份独立的地图及其起始物品。 */
     CampusMap() {
-        Room outside = add("entrance", new Room("outside the main entrance of the university"));
-        Room theater = add("theater", new Room("in a lecture theater"));
-        Room pub = add("pub", new Room("in the campus pub"));
-        Room lab = add("lab", new Room("in a computing lab"));
-        Room office = add("office", new Room("in the computing admin office"));
-        Room teleport = add("teleport", new TeleportRoom("in the campus teleport room",
+        Room outside = add(new Room("entrance", "outside the main entrance of the university"));
+        Room theater = add(new Room("theater", "in a lecture theater"));
+        Room pub = add(new Room("pub", "in the campus pub"));
+        Room lab = add(new Room("lab", "in a computing lab"));
+        Room office = add(new Room("office", "in the computing admin office"));
+        Room teleport = add(new TeleportRoom("in the campus teleport room",
                 Arrays.asList(outside, theater, pub, office)));
 
         // 出口是有方向的，允许返回的路线需要分别登记两个方向。
@@ -85,12 +85,11 @@ final class CampusMap {
     /**
      * 将房间登记到地图中。
      *
-     * @param id 用于地图查找和存档的固定编号
      * @param room 要登记的房间
      * @return 传入的房间对象
      */
-    private Room add(String id, Room room) {
-        rooms.put(id, room);
+    private Room add(Room room) {
+        rooms.put(room.campusId(), room);
         return room;
     }
 }

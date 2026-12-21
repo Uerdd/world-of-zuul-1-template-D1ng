@@ -35,6 +35,7 @@ final class SqliteGameStore implements GameStore {
             sql.execute("CREATE TABLE IF NOT EXISTS items (kind TEXT NOT NULL, owner TEXT NOT NULL, position INTEGER NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL, weight INTEGER NOT NULL, bonus INTEGER NOT NULL, PRIMARY KEY(kind, owner, position))");
             sql.execute("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, font_size INTEGER NOT NULL)");
             sql.execute("CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, salt BLOB NOT NULL, verifier BLOB NOT NULL)");
+            sql.execute("CREATE TABLE IF NOT EXISTS progress (name TEXT NOT NULL, category TEXT NOT NULL, item TEXT NOT NULL, PRIMARY KEY(name, category, item))");
         }
     }
 
@@ -87,6 +88,13 @@ final class SqliteGameStore implements GameStore {
                 }
             }
             state.restoreHistory(history);
+            // 旧存档已有房间、回退历史及背包，可以据此恢复确定发生过的探索行为。
+            ExplorationProgress progress = state.progress();
+            progress.visit(map.start());
+            history.forEach(progress::visit);
+            player.inventory().forEach(item -> progress.collect(item.getName()));
+            readProgress(db, name, progress);
+            progress.refresh(message -> { });
             return state;
         }
     }
@@ -118,6 +126,7 @@ final class SqliteGameStore implements GameStore {
                 move.executeBatch();
                 writeItems(db, "player", player.name(), player.inventory());
                 writeWorld(db, map);
+                writeProgress(db, player.name(), state.progress());
                 db.commit();
             } catch (SQLException | RuntimeException failure) {
                 try {
@@ -166,6 +175,50 @@ final class SqliteGameStore implements GameStore {
         }
         for (String id : map.ids()) {
             writeItems(db, "room", id, map.room(id).getItems());
+        }
+    }
+
+    /**
+     * 读取用于恢复任务和成就的探索记录。
+     *
+     * @param db 玩家存档使用的数据库连接
+     * @param name 玩家账号名
+     * @param progress 接收存档记录的探索进度
+     * @throws SQLException 无法读取探索进度
+     */
+    private void readProgress(Connection db, String name, ExplorationProgress progress) throws SQLException {
+        try (PreparedStatement query = db.prepareStatement(
+                "SELECT category, item FROM progress WHERE name = ?")) {
+            query.setString(1, name);
+            try (ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    ExplorationProgress.Activity activity = ExplorationProgress.Activity.valueOf(rows.getString(1));
+                    progress.record(activity, rows.getString(2));
+                }
+            }
+        }
+    }
+
+    /**
+     * 在当前事务中保存玩家的探索记录，重复保存同一条记录时自动跳过。
+     *
+     * @param db 当前事务使用的数据库连接
+     * @param name 玩家账号名
+     * @param progress 当前探索记录
+     * @throws SQLException 无法保存探索进度记录
+     */
+    private void writeProgress(Connection db, String name, ExplorationProgress progress)
+            throws SQLException {
+        try (PreparedStatement insert = db.prepareStatement("INSERT OR IGNORE INTO progress VALUES (?, ?, ?)")) {
+            insert.setString(1, name);
+            for (ExplorationProgress.Activity activity : ExplorationProgress.Activity.values()) {
+                insert.setString(2, activity.name());
+                for (String item : progress.records(activity)) {
+                    insert.setString(3, item);
+                    insert.addBatch();
+                }
+            }
+            insert.executeBatch();
         }
     }
 

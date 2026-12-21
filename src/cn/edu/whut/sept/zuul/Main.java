@@ -59,6 +59,9 @@ public class Main {
         registry.register("drop", new DropCommand(state, output));
         registry.register("items", new ItemsCommand(state, output));
         registry.register("eat", new EatCommand(state, output));
+        registry.register("talk", new TalkCommand(state, output));
+        registry.register("quests", new QuestsCommand(state, output));
+        registry.register("achievements", new AchievementsCommand(state, output));
         return registry;
     }
 }

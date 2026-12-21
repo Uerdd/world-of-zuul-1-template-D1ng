@@ -20,13 +20,13 @@ interface GameStore {
      *
      * @param name 玩家名
      * @param map 此会话使用的地图
-     * @return 玩家及其回退记录
+     * @return 玩家及其回退记录和探索进度
      * @throws SQLException 无法读取玩家存档
      */
     GameState loadPlayer(String name, CampusMap map) throws SQLException;
 
     /**
-     * 在一次事务中保存玩家和地图物品。
+     * 在一次事务中保存玩家、探索进度和地图物品。
      *
      * @param state 玩家及其回退记录
      * @param map 被保存的地图
