@@ -134,7 +134,7 @@ final class SwingGameView {
         look.setToolTipText("查看当前房间、出口和物品");
         items.setToolTipText("统计房间物品与背包重量");
         quests.setToolTipText("查看校园探索任务的完成情况");
-        achievements.setToolTipText("查看已解锁的校园探索成就");
+        achievements.setToolTipText("查看成就墙和每项成就的解锁条件");
 
         bindActions();
         JPanel root = new JPanel(new BorderLayout(0, 16));
@@ -315,8 +315,10 @@ final class SwingGameView {
         items.addActionListener(event -> runCommand("items"));
         help.addActionListener(event -> runCommand("help"));
         talk.addActionListener(event -> runCommand("talk"));
-        quests.addActionListener(event -> runCommand("quests"));
-        achievements.addActionListener(event -> runCommand("achievements"));
+        quests.addActionListener(event -> new ExplorationDialog(window, "校园探索任务", output.getFont())
+                .showQuests(state.progress(), output.getFont()));
+        achievements.addActionListener(event -> new ExplorationDialog(window, "校园成就墙", output.getFont())
+                .showAchievements(state.progress(), output.getFont()));
         quit.addActionListener(event -> runCommand("quit"));
         send.addActionListener(event -> runCommand(input.getText()));
         input.addActionListener(event -> runCommand(input.getText()));

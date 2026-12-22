@@ -1,6 +1,7 @@
 package cn.edu.whut.sept.zuul;
 
 import java.io.PrintStream;
+import java.time.LocalDate;
 import java.util.function.Consumer;
 
 /** 该类是一局游戏的命令入口，供终端、服务器和图形界面共同调用。 */
@@ -61,8 +62,13 @@ final class GameSession {
             return false;
         }
         boolean finished = action.execute(command);
-        state.progress().refresh(message -> {
+        state.completeNewGoals(LocalDate.now(), goal -> {
+            String message = goal.category == null ? "任务完成：" + goal.title : "解锁成就：" + goal.title;
             output.println(message);
+            if (goal.rewardGrams > 0) {
+                output.println("任务奖励：负重上限 +" + goal.rewardGrams + " 克，当前上限 "
+                        + state.player().limit() + " 克。");
+            }
             celebration.accept(message);
         });
         return finished;

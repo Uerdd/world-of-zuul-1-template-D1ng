@@ -9,6 +9,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -36,6 +37,7 @@ final class SqliteGameStore implements GameStore {
             sql.execute("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, font_size INTEGER NOT NULL)");
             sql.execute("CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, salt BLOB NOT NULL, verifier BLOB NOT NULL)");
             sql.execute("CREATE TABLE IF NOT EXISTS progress (name TEXT NOT NULL, category TEXT NOT NULL, item TEXT NOT NULL, PRIMARY KEY(name, category, item))");
+            sql.execute("CREATE TABLE IF NOT EXISTS completed_goals (name TEXT NOT NULL, goal TEXT NOT NULL, completed_on TEXT, PRIMARY KEY(name, goal))");
         }
     }
 
@@ -65,6 +67,8 @@ final class SqliteGameStore implements GameStore {
     public GameState loadPlayer(String name, CampusMap map) throws SQLException {
         try (Connection db = open(); PreparedStatement query = db.prepareStatement(
                 "SELECT room, capacity FROM players WHERE name = ?")) {
+            // 在同一次读取中取得负重和已结算目标，避免读到不同次保存的数据。
+            db.setAutoCommit(false);
             query.setString(1, name);
             String roomId;
             int limit;
@@ -94,7 +98,9 @@ final class SqliteGameStore implements GameStore {
             history.forEach(progress::visit);
             player.inventory().forEach(item -> progress.collect(item.getName()));
             readProgress(db, name, progress);
-            progress.refresh(message -> { });
+            readCompletedGoals(db, name, progress);
+            // 旧存档可认定已达成的目标会补发奖励，但不能推定原始解锁日期。
+            state.completeNewGoals(null, goal -> { });
             return state;
         }
     }
@@ -127,6 +133,7 @@ final class SqliteGameStore implements GameStore {
                 writeItems(db, "player", player.name(), player.inventory());
                 writeWorld(db, map);
                 writeProgress(db, player.name(), state.progress());
+                writeCompletedGoals(db, player.name(), state.progress());
                 db.commit();
             } catch (SQLException | RuntimeException failure) {
                 try {
@@ -215,6 +222,52 @@ final class SqliteGameStore implements GameStore {
                 insert.setString(2, activity.name());
                 for (String item : progress.records(activity)) {
                     insert.setString(3, item);
+                    insert.addBatch();
+                }
+            }
+            insert.executeBatch();
+        }
+    }
+
+    /**
+     * 读取已结算的目标和记录日期。
+     *
+     * @param db 当前读取事务的数据库连接
+     * @param name 玩家名
+     * @param progress 接收目标记录的探索进度
+     * @throws SQLException 无法读取目标记录
+     */
+    private void readCompletedGoals(Connection db, String name, ExplorationProgress progress) throws SQLException {
+        try (PreparedStatement query = db.prepareStatement(
+                "SELECT goal, completed_on FROM completed_goals WHERE name = ?")) {
+            query.setString(1, name);
+            try (ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    ExplorationProgress.Goal goal = ExplorationProgress.Goal.valueOf(rows.getString(1));
+                    String date = rows.getString(2);
+                    progress.restoreCompleted(goal, date == null ? null : LocalDate.parse(date));
+                }
+            }
+        }
+    }
+
+    /**
+     * 在更新玩家负重的同一事务中保存已结算目标，保留首次达成日期。
+     *
+     * @param db 当前保存事务的数据库连接
+     * @param name 玩家名
+     * @param progress 待保存的探索进度
+     * @throws SQLException 无法写入目标记录
+     */
+    private void writeCompletedGoals(Connection db, String name, ExplorationProgress progress) throws SQLException {
+        try (PreparedStatement insert = db.prepareStatement(
+                "INSERT OR IGNORE INTO completed_goals (name, goal, completed_on) VALUES (?, ?, ?)")) {
+            insert.setString(1, name);
+            for (ExplorationProgress.Goal goal : ExplorationProgress.Goal.values()) {
+                if (progress.isComplete(goal)) {
+                    LocalDate date = progress.completionDate(goal);
+                    insert.setString(2, goal.name());
+                    insert.setString(3, date == null ? null : date.toString());
                     insert.addBatch();
                 }
             }

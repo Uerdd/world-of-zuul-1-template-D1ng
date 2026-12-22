@@ -30,7 +30,7 @@ final class QuestsCommand implements GameAction {
             output.println("用法：quests");
             return false;
         }
-        output.println("校园探索任务：");
+        output.println("校园探索任务 " + state.progress().questSummary());
         state.progress().questLines().forEach(output::println);
         return false;
     }

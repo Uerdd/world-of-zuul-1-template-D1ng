@@ -52,6 +52,15 @@ final class Player {
     Room room() { return room; }
     /** @return 以克为单位的负重上限 */
     int limit() { return limit; }
+
+    /**
+     * 增加玩家可携带的重量上限。
+     *
+     * @param grams 奖励增加的克数
+     */
+    void increaseLimit(int grams) {
+        limit = Math.addExact(limit, grams);
+    }
     /**
      * 将玩家放到实际落点。
      *
@@ -121,7 +130,7 @@ final class Player {
         while (items.hasNext()) {
             Item item = items.next();
             if (item.capacityBonus() > 0) {
-                limit = Math.addExact(limit, item.capacityBonus());
+                increaseLimit(item.capacityBonus());
                 items.remove();
                 return true;
             }

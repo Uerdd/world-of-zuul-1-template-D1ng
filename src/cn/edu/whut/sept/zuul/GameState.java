@@ -1,9 +1,11 @@
 package cn.edu.whut.sept.zuul;
 
+import java.time.LocalDate;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * 该类是当前一局游戏的状态，保存玩家位置、移动历史和探索进度。
@@ -44,6 +46,22 @@ final class GameState
     Player player() { return player; }
     /** @return 当前玩家的校园探索记录 */
     ExplorationProgress progress() { return progress; }
+
+    /**
+     * 结算已满足条件的目标，并发放相应任务奖励。
+     *
+     * @param date 达成日期，恢复旧进度时为 {@code null}
+     * @param onComplete 接收新完成目标的回调
+     */
+    void completeNewGoals(LocalDate date, Consumer<ExplorationProgress.Goal> onComplete)
+    {
+        progress.refresh(date, goal -> {
+            if (goal.rewardGrams > 0) {
+                player.increaseLimit(goal.rewardGrams);
+            }
+            onComplete.accept(goal);
+        });
+    }
 
     /** @return 从最近到最早排列的回退记录副本 */
     List<Room> history() { return new ArrayList<>(history); }
