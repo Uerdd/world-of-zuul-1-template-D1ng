@@ -38,7 +38,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
-import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.basic.BasicScrollBarUI;
@@ -89,11 +88,13 @@ final class SwingGameView {
     private final JButton talk = button("交谈", false);
     private final JButton quests = button("任务", false);
     private final JButton achievements = button("成就", false);
+    private final JButton notifications = button("通知记录", false);
     private final JButton quit = button("保存并退出", false);
     private final JButton send = button("执行", true);
     private boolean busy;
     private boolean closeRequested;
     private boolean celebrationVisible;
+    private int savedGoalCount;
 
     /**
      * 配置当前玩家的图形界面。
@@ -107,12 +108,13 @@ final class SwingGameView {
         this.store = store;
         this.map = map;
         this.state = state;
+        savedGoalCount = state.progress().completedGoals().size();
         try {
             view = new PrintStream(messages, true, "UTF-8");
         } catch (UnsupportedEncodingException impossible) {
             throw new IllegalStateException(impossible);
         }
-        game = new GameSession(state, Main.createCommands(state, view), view, this::queueCelebration);
+        game = new GameSession(state, Main.createCommands(state, view), view);
         campus = new CampusMapPanel(map, this::runCommand);
 
         output.setEditable(false);
@@ -135,6 +137,7 @@ final class SwingGameView {
         items.setToolTipText("统计房间物品与背包重量");
         quests.setToolTipText("查看校园探索任务的完成情况");
         achievements.setToolTipText("查看成就墙和每项成就的解锁条件");
+        notifications.setToolTipText("查看已完成任务和已解锁成就的通知");
 
         bindActions();
         JPanel root = new JPanel(new BorderLayout(0, 16));
@@ -247,10 +250,11 @@ final class SwingGameView {
         details.add(playerName);
         details.add(localPerson);
         place.add(details, BorderLayout.CENTER);
-        JPanel actions = new JPanel(new GridLayout(2, 1, 0, 6));
+        JPanel actions = new JPanel(new GridLayout(3, 1, 0, 6));
         actions.setOpaque(false);
         actions.add(buttonRow(1, talk, look, items));
         actions.add(buttonRow(quests, achievements));
+        actions.add(notifications);
         place.add(actions, BorderLayout.SOUTH);
 
         JPanel room = card("房间物品");
@@ -315,10 +319,12 @@ final class SwingGameView {
         items.addActionListener(event -> runCommand("items"));
         help.addActionListener(event -> runCommand("help"));
         talk.addActionListener(event -> runCommand("talk"));
-        quests.addActionListener(event -> new ExplorationDialog(window, "校园探索任务", output.getFont())
-                .showQuests(state.progress(), output.getFont()));
-        achievements.addActionListener(event -> new ExplorationDialog(window, "校园成就墙", output.getFont())
-                .showAchievements(state.progress(), output.getFont()));
+        quests.addActionListener(event -> new ExplorationDialog(window, "校园探索任务", output.getFont(),
+                new QuestPanel(state.progress(), output.getFont())).open());
+        achievements.addActionListener(event -> new ExplorationDialog(window, "校园成就墙", output.getFont(),
+                new AchievementPanel(state.progress(), output.getFont())).open());
+        notifications.addActionListener(event -> new ExplorationDialog(window, "通知记录", output.getFont(),
+                new NotificationPanel(state.progress(), savedGoalCount, output.getFont())).open());
         quit.addActionListener(event -> runCommand("quit"));
         send.addActionListener(event -> runCommand(input.getText()));
         input.addActionListener(event -> runCommand(input.getText()));
@@ -384,6 +390,7 @@ final class SwingGameView {
                     if (state.lastMoveTeleported() && state.getCurrentRoom() != origin) {
                         campus.animateTeleport(origin, state.getCurrentRoom());
                     }
+                    queueSavedCelebrations();
                     if (closeRequested) {
                         closeRequested = false;
                         runCommand("quit");
@@ -412,15 +419,13 @@ final class SwingGameView {
     }
 
     /**
-     * 把后台产生的任务或成就通知放入界面队列。
-     *
-     * @param message 新完成的任务或成就说明
+     * 保存成功后把新达成的目标加入弹窗队列，失败后重试保存时仍可补上提示。
      */
-    private void queueCelebration(String message) {
-        SwingUtilities.invokeLater(() -> {
-            celebrations.add(message);
-            showNextCelebration();
-        });
+    private void queueSavedCelebrations() {
+        state.progress().completedGoals().stream().skip(savedGoalCount)
+                .map(ExplorationProgress.Goal::completionMessage).forEach(celebrations::add);
+        savedGoalCount = state.progress().completedGoals().size();
+        showNextCelebration();
     }
 
     /** 按顺序显示尚未展示的庆祝弹窗。 */
@@ -461,7 +466,7 @@ final class SwingGameView {
         sizes.setEnabled(!busy);
         nearby.setEnabled(!busy);
         carried.setEnabled(!busy);
-        for (JButton button : new JButton[] {look, items, help, quests, achievements, quit, send}) {
+        for (JButton button : new JButton[] {look, items, help, quests, achievements, notifications, quit, send}) {
             button.setEnabled(!busy);
         }
         talk.setEnabled(!busy && CampusPeople.at(state.getCurrentRoom()) != null);

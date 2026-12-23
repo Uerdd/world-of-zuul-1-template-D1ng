@@ -5,26 +5,34 @@ import java.awt.Color;
 import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.GraphicsConfiguration;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.RenderingHints;
+import java.awt.Toolkit;
 import java.awt.Window;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.awt.geom.RoundRectangle2D;
 import javax.swing.JDialog;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
 import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
 
 /** 该类是在任务或成就完成时播放轻量庆祝动画的弹窗。 */
 final class AchievementDialog extends JDialog {
     private static final long serialVersionUID = 1L;
+    private static final int FRAME_MILLIS = 25;
+    private static final long DURATION_NANOS = 3_000_000_000L;
     private final CelebrationPanel panel;
     private final Timer animation;
+    private long startedAt;
+    private Runnable finished = () -> { };
 
     /**
      * 创建无标题栏的游戏内庆祝弹窗。
@@ -38,15 +46,24 @@ final class AchievementDialog extends JDialog {
         setUndecorated(true);
         setFocusableWindowState(false);
         setTitle("恭喜！成就已达成。");
-        panel = new CelebrationPanel(achievement, interfaceFont);
+        GraphicsConfiguration display = getGraphicsConfiguration();
+        Insets screenInsets = Toolkit.getDefaultToolkit().getScreenInsets(display);
+        int screenWidth = display.getBounds().width - screenInsets.left - screenInsets.right;
+        int availableWidth = owner == null ? screenWidth : Math.min(screenWidth, owner.getWidth());
+        panel = new CelebrationPanel(achievement, interfaceFont, availableWidth - 24);
         setContentPane(panel);
-        // 由当前字体的实际文字宽度确定弹窗尺寸。
+        // 文本按可用宽度换行，pack() 将换行后的高度计入弹窗尺寸。
         pack();
         setLocationRelativeTo(owner);
-        animation = new Timer(40, event -> advance());
+        animation = new Timer(FRAME_MILLIS, event -> advance());
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent event) {
+                animation.stop();
+                finished.run();
+            }
+        });
     }
-
-    private Runnable finished = () -> { };
 
     /**
      * 显示弹窗并播放星光和奖章动画。
@@ -56,16 +73,19 @@ final class AchievementDialog extends JDialog {
     void showCelebration(Runnable onFinished) {
         finished = onFinished;
         setVisible(true);
+        startedAt = System.nanoTime();
         animation.start();
     }
 
     /** 推进动画，并在展示结束时关闭当前弹窗。 */
     private void advance() {
-        panel.advance();
-        if (panel.finished()) {
+        // 使用实际经过的时间，避免重绘繁忙时延长弹窗停留时间。
+        double elapsed = (System.nanoTime() - startedAt) / (double) DURATION_NANOS;
+        if (elapsed >= 1) {
             animation.stop();
             dispose();
-            finished.run();
+        } else {
+            panel.advance((float) (elapsed * 1.25));
         }
     }
 
@@ -73,30 +93,30 @@ final class AchievementDialog extends JDialog {
     private static final class CelebrationPanel extends JPanel {
         private static final long serialVersionUID = 1L;
         private final MedalPanel medal;
-        private float phase;
 
         /**
          * 创建庆祝弹窗的绘图面板。
          *
          * @param detail 本次达成的任务或成就
          * @param interfaceFont 主界面的基础字体
+         * @param maximumWidth 弹窗可用的最大宽度
          */
-        CelebrationPanel(String detail, Font interfaceFont) {
+        CelebrationPanel(String detail, Font interfaceFont, int maximumWidth) {
             setOpaque(false);
-            setLayout(new BorderLayout(6, 0));
-            setBorder(new EmptyBorder(16, 22, 24, 42));
+            int size = interfaceFont.getSize();
+            int gap = Math.max(6, size / 4);
+            Insets padding = new Insets(size / 2 + 5, size / 2 + 10, size / 2 + 14, size / 2 + 24);
+            setLayout(new BorderLayout(gap, 0));
+            setBorder(new EmptyBorder(padding));
             medal = new MedalPanel();
             add(medal, BorderLayout.WEST);
-            JPanel words = new JPanel(new GridLayout(2, 1, 0, 8));
+            JPanel words = new JPanel(new BorderLayout(0, Math.max(6, size / 3)));
             words.setOpaque(false);
-            JLabel heading = new JLabel("恭喜！成就已达成。");
-            heading.setForeground(new Color(32, 76, 51));
-            heading.setFont(interfaceFont.deriveFont(Font.BOLD, interfaceFont.getSize2D() + 6f));
-            JLabel title = new JLabel(detail);
-            title.setForeground(new Color(80, 101, 82));
-            title.setFont(interfaceFont);
-            words.add(heading);
-            words.add(title);
+            int textWidth = Math.max(1, maximumWidth - padding.left - padding.right
+                    - medal.getPreferredSize().width - gap);
+            words.add(wrappingText("恭喜！成就已达成。", interfaceFont.deriveFont(Font.BOLD, size + 6f),
+                    new Color(32, 76, 51), textWidth), BorderLayout.NORTH);
+            words.add(wrappingText(detail, interfaceFont, new Color(80, 101, 82), textWidth), BorderLayout.CENTER);
             JPanel textArea = new JPanel(new GridBagLayout());
             textArea.setOpaque(false);
             GridBagConstraints alignment = new GridBagConstraints();
@@ -106,16 +126,36 @@ final class AchievementDialog extends JDialog {
             add(textArea, BorderLayout.CENTER);
         }
 
-        /** 推进一帧弹窗动画。 */
-        void advance() {
-            phase = Math.min(1.25f, phase + 0.018f);
+        /**
+         * 更新奖章和星点的显示。
+         *
+         * @param phase 此刻的动画进度
+         */
+        void advance(float phase) {
             medal.advance(phase);
-            repaint();
         }
 
-        /** @return 弹窗庆祝动画播放完毕时返回 {@code true} */
-        boolean finished() {
-            return phase >= 1.25f;
+        /**
+         * 使用当前字体测量文字，在空间不足时自动换行。
+         *
+         * @param text 要显示的文字
+         * @param font 文字使用的字体
+         * @param color 文字颜色
+         * @param maximumWidth 文字区可用的最大宽度
+         * @return 已按实际行数确定首选高度的文字区
+         */
+        private JTextArea wrappingText(String text, Font font, Color color, int maximumWidth) {
+            JTextArea area = new JTextArea(text);
+            area.setFont(font);
+            area.setForeground(color);
+            area.setOpaque(false);
+            area.setEditable(false);
+            area.setFocusable(false);
+            int width = Math.min(maximumWidth, area.getPreferredSize().width);
+            area.setLineWrap(true);
+            area.setSize(width, Integer.MAX_VALUE);
+            area.setPreferredSize(new Dimension(width, area.getPreferredSize().height));
+            return area;
         }
 
         /**

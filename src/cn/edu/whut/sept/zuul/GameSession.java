@@ -63,7 +63,7 @@ final class GameSession {
         }
         boolean finished = action.execute(command);
         state.completeNewGoals(LocalDate.now(), goal -> {
-            String message = goal.category == null ? "任务完成：" + goal.title : "解锁成就：" + goal.title;
+            String message = goal.completionMessage();
             output.println(message);
             if (goal.rewardGrams > 0) {
                 output.println("任务奖励：负重上限 +" + goal.rewardGrams + " 克，当前上限 "

@@ -4,9 +4,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -100,11 +102,16 @@ final class ExplorationProgress {
             this.hint = hint;
             this.condition = condition;
         }
+
+        /** @return 该目标首次达成时显示的提示 */
+        String completionMessage() {
+            return (category == null ? "任务完成：" : "解锁成就：") + title;
+        }
     }
 
     private final EnumMap<Activity, Set<String>> records = new EnumMap<>(Activity.class);
-    /** 完成的目标及其日期，旧存档中无法确定的日期为 {@code null}。 */
-    private final EnumMap<Goal, LocalDate> completed = new EnumMap<>(Goal.class);
+    /** 按达成顺序记录目标及日期，旧存档中无法确定的日期为 {@code null}。 */
+    private final Map<Goal, LocalDate> completed = new LinkedHashMap<>();
 
     /**
      * 为玩家建立探索档案，并记录当前位置。
@@ -191,6 +198,11 @@ final class ExplorationProgress {
      */
     LocalDate completionDate(Goal goal) {
         return completed.get(goal);
+    }
+
+    /** @return 按达成顺序排列的目标，供存档和通知记录共用 */
+    Set<Goal> completedGoals() {
+        return Collections.unmodifiableSet(completed.keySet());
     }
 
     /**

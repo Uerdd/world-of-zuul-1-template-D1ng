@@ -16,6 +16,7 @@ import java.util.Optional;
 
 /** 该类是基于 SQLite 的存档实现，负责保存地图物品、玩家进度、界面设置及账号记录。 */
 final class SqliteGameStore implements GameStore {
+    private static final int SCHEMA_VERSION = 2;
     private final String url;
 
     /**
@@ -29,15 +30,62 @@ final class SqliteGameStore implements GameStore {
         Path absolute = file.toAbsolutePath().normalize();
         Files.createDirectories(absolute.getParent());
         url = "jdbc:sqlite:" + absolute;
+        initializeSchema();
+    }
+
+    /**
+     * 为新存档创建数据表，并将早期未标版本的存档升级到当前版本。
+     *
+     * @throws SQLException 无法初始化存档或存档版本高于程序支持的版本
+     */
+    private void initializeSchema() throws SQLException {
         try (Connection db = open(); Statement sql = db.createStatement()) {
+            // 先取得写锁，再读取版本，避免两个游戏进程同时升级同一份存档。
+            sql.execute("BEGIN IMMEDIATE");
+            try {
+                int version;
+                try (ResultSet row = sql.executeQuery("PRAGMA user_version")) {
+                    if (!row.next()) {
+                        throw new SQLException("Save schema version is unavailable");
+                    }
+                    version = row.getInt(1);
+                }
+                if (version > SCHEMA_VERSION) {
+                    throw new SQLException("Unsupported save schema version: " + version);
+                }
+                migrateSchema(sql, version);
+                sql.execute("COMMIT");
+            } catch (SQLException failure) {
+                try {
+                    sql.execute("ROLLBACK");
+                } catch (SQLException rollbackError) {
+                    failure.addSuppressed(rollbackError);
+                }
+                throw failure;
+            }
+        }
+    }
+
+    /**
+     * 按版本补齐所需的数据表，保留早期版本已经写入的记录。
+     *
+     * @param sql 当前升级事务中的 SQL 语句
+     * @param version 数据库原来的版本，未标版本的存档为 0
+     * @throws SQLException 无法创建数据表或更新版本
+     */
+    private void migrateSchema(Statement sql, int version) throws SQLException {
+        if (version < 1) {
             sql.execute("CREATE TABLE IF NOT EXISTS world (id INTEGER PRIMARY KEY)");
             sql.execute("CREATE TABLE IF NOT EXISTS players (name TEXT PRIMARY KEY, room TEXT NOT NULL, capacity INTEGER NOT NULL)");
             sql.execute("CREATE TABLE IF NOT EXISTS history (name TEXT NOT NULL, position INTEGER NOT NULL, room TEXT NOT NULL, PRIMARY KEY(name, position))");
             sql.execute("CREATE TABLE IF NOT EXISTS items (kind TEXT NOT NULL, owner TEXT NOT NULL, position INTEGER NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL, weight INTEGER NOT NULL, bonus INTEGER NOT NULL, PRIMARY KEY(kind, owner, position))");
             sql.execute("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, font_size INTEGER NOT NULL)");
             sql.execute("CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, salt BLOB NOT NULL, verifier BLOB NOT NULL)");
+        }
+        if (version < 2) {
             sql.execute("CREATE TABLE IF NOT EXISTS progress (name TEXT NOT NULL, category TEXT NOT NULL, item TEXT NOT NULL, PRIMARY KEY(name, category, item))");
             sql.execute("CREATE TABLE IF NOT EXISTS completed_goals (name TEXT NOT NULL, goal TEXT NOT NULL, completed_on TEXT, PRIMARY KEY(name, goal))");
+            sql.execute("PRAGMA user_version = " + SCHEMA_VERSION);
         }
     }
 
@@ -239,7 +287,7 @@ final class SqliteGameStore implements GameStore {
      */
     private void readCompletedGoals(Connection db, String name, ExplorationProgress progress) throws SQLException {
         try (PreparedStatement query = db.prepareStatement(
-                "SELECT goal, completed_on FROM completed_goals WHERE name = ?")) {
+                "SELECT goal, completed_on FROM completed_goals WHERE name = ? ORDER BY rowid")) {
             query.setString(1, name);
             try (ResultSet rows = query.executeQuery()) {
                 while (rows.next()) {
@@ -263,13 +311,11 @@ final class SqliteGameStore implements GameStore {
         try (PreparedStatement insert = db.prepareStatement(
                 "INSERT OR IGNORE INTO completed_goals (name, goal, completed_on) VALUES (?, ?, ?)")) {
             insert.setString(1, name);
-            for (ExplorationProgress.Goal goal : ExplorationProgress.Goal.values()) {
-                if (progress.isComplete(goal)) {
-                    LocalDate date = progress.completionDate(goal);
-                    insert.setString(2, goal.name());
-                    insert.setString(3, date == null ? null : date.toString());
-                    insert.addBatch();
-                }
+            for (ExplorationProgress.Goal goal : progress.completedGoals()) {
+                LocalDate date = progress.completionDate(goal);
+                insert.setString(2, goal.name());
+                insert.setString(3, date == null ? null : date.toString());
+                insert.addBatch();
             }
             insert.executeBatch();
         }
