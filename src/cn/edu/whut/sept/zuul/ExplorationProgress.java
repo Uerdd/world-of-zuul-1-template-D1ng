@@ -16,7 +16,7 @@ import java.util.function.Predicate;
 /** 该类是玩家的探索进度，根据到访、对话和拾取记录判定任务与成就。 */
 final class ExplorationProgress {
     /** 探索记录的存档类别。 */
-    enum Activity { VISIT, TALK, COLLECT }
+    enum Activity { VISIT, TALK, COLLECT, QUEST }
 
     /** 成就墙使用的分类及其显示顺序。 */
     enum Category {
@@ -40,16 +40,21 @@ final class ExplorationProgress {
         COLLECT_MAP("拾取校园地图", 25, progress -> progress.has(Activity.COLLECT, "campus map")),
         MEET_GUIDE("与校园向导交谈", 25, progress -> progress.has(Activity.TALK, "guide")),
         VISIT_TELEPORT("从实验室进入传送室", 25, progress -> progress.has(Activity.VISIT, "teleport")),
+        LAB_VISIT("实验室寻访", 25, LabQuest::isCompleted),
         FIRST_STEP("迈出第一步", Category.EXPLORATION, "从大学正门到达另一个地点。",
                 "在地图上点击一个可前往的地点。", progress -> progress.records.get(Activity.VISIT).size() > 1),
         CAMPUS_SCOUT("校园探索者", Category.COLLECTION, "拾取校园地图，并与校园向导交谈。",
                 "地图和向导都在大学正门。", progress -> progress.isComplete(COLLECT_MAP)
                         && progress.isComplete(MEET_GUIDE)),
-        MASTER_EXPLORER("校园探险家", Category.EXPLORATION, "完成全部四项校园探索任务。",
-                "打开任务面板查看还有哪些任务待完成。", progress -> progress.questCount(true) == progress.questCount(false)),
+        MASTER_EXPLORER("校园探险家", Category.EXPLORATION, "完成实验室参观、地图拾取、向导交谈和传送室探索。",
+                "打开任务面板查看这四项任务。", progress -> progress.isComplete(VISIT_LAB)
+                        && progress.isComplete(COLLECT_MAP) && progress.isComplete(MEET_GUIDE)
+                        && progress.isComplete(VISIT_TELEPORT)),
         CAMPUS_FRIEND("校园新朋友", Category.CONVERSATION, "与校园向导、图书管理员和实验室老师都交谈过。",
                 "分别前往大学正门、阶梯教室和计算机实验室。", progress -> progress.has(Activity.TALK, "guide")
-                        && progress.has(Activity.TALK, "librarian") && progress.has(Activity.TALK, "professor"));
+                        && progress.has(Activity.TALK, "librarian") && progress.has(Activity.TALK, "professor")),
+        EXHIBIT_VISITOR("初访展览室", Category.EXPLORATION, "首次进入校园展览室。",
+                "完成实验室寻访后，从实验室向南前往。", progress -> progress.has(Activity.VISIT, LabQuest.EXHIBIT));
 
         final String title;
         final int rewardGrams;

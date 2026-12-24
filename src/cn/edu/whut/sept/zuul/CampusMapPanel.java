@@ -35,7 +35,8 @@ final class CampusMapPanel extends JPanel {
         THEATER("theater", "阶梯教室", 864, 249),
         LAB("lab", "计算机实验室", 553, 510),
         OFFICE("office", "管理办公室", 903, 501),
-        TELEPORT("teleport", "传送室", 198, 548);
+        TELEPORT("teleport", "传送室", 198, 548),
+        EXHIBIT(LabQuest.EXHIBIT, "校园展览室", 725, 570);
 
         final String id;
         final String label;
@@ -149,8 +150,8 @@ final class CampusMapPanel extends JPanel {
         double x = pixelX * (double) SCENE_WIDTH / getWidth();
         double y = pixelY * (double) SCENE_HEIGHT / getHeight();
         for (Place place : Place.values()) {
-            int halfWidth = place == Place.TELEPORT ? 60 : 104;
-            int height = place == Place.THEATER ? 215 : 166;
+            int halfWidth = place == Place.TELEPORT || place == Place.EXHIBIT ? 68 : 104;
+            int height = place == Place.EXHIBIT ? 94 : place == Place.THEATER ? 215 : 166;
             if (Math.abs(x - place.x) <= halfWidth && y >= place.y - height && y <= place.y + 14) {
                 return place;
             }
@@ -208,23 +209,21 @@ final class CampusMapPanel extends JPanel {
     /**
      * 同步当前位置及可用出口，仅在实际房间变化时播放动画。
      *
-     * @param room 玩家当前所在的房间
+     * @param state 当前玩家的房间和可用出口
      * @param interactive 是否允许通过面板继续移动
      */
-    void updateLocation(Room room, boolean interactive) {
-        Place next = Place.forId(map.id(room));
+    void updateLocation(GameState state, boolean interactive) {
+        Place next = Place.forId(map.id(state.getCurrentRoom()));
         if (current != null && current != next) {
             animateFrom(current, next, null);
         }
         current = next;
         enabled = interactive;
         exits.clear();
-        for (String direction : room.exitDirections()) {
-            Room destination = room.getExit(direction);
-            if (destination != null) {
-                exits.put(Place.forId(map.id(destination)), direction);
-            }
+        for (String direction : state.availableDirections()) {
+            exits.put(Place.forId(map.id(state.exit(direction))), direction);
         }
+        boolean exhibitOpen = LabQuest.isCompleted(state.progress());
         labels.forEach((place, pin) -> {
             boolean here = place == current;
             boolean reachable = exits.containsKey(place);
@@ -232,7 +231,11 @@ final class CampusMapPanel extends JPanel {
                     : reachable ? GameButtonUI.Style.MAP_EXIT : GameButtonUI.Style.MAP_CLOSED);
             pin.setEnabled(enabled && reachable);
             pin.setCursor(Cursor.getPredefinedCursor(pin.isEnabled() ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
-            pin.setToolTipText(here ? "当前位置" : reachable ? "前往" + place.label : place.label);
+            String hint = here ? "当前位置" : reachable ? "前往" + place.label : place.label;
+            if (place == Place.EXHIBIT && !exhibitOpen) {
+                hint = "完成「实验室寻访」后开放校园展览室";
+            }
+            pin.setToolTipText(hint);
             pin.getAccessibleContext().setAccessibleName(place.label + (here ? "，当前位置" : ""));
         });
         repaint();

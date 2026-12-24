@@ -62,6 +62,7 @@ public class Main {
         registry.register("talk", new TalkCommand(state, output));
         registry.register("quests", new QuestsCommand(state, output));
         registry.register("achievements", new AchievementsCommand(state, output));
+        registry.register("give", new GiveCommand(state.labQuest(), output));
         return registry;
     }
 }

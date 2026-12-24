@@ -4,7 +4,9 @@ import java.time.LocalDate;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -16,6 +18,8 @@ final class GameState
     private final Player player;
     /** 当前玩家的校园探索记录。 */
     private final ExplorationProgress progress;
+    /** 当前玩家的多阶段任务。 */
+    private final LabQuest labQuest;
     /** 栈顶保存最近一次成功移动前的位置。 */
     private final Deque<Room> history = new ArrayDeque<>();
     /** 最近一次位置变化是否由传送房间触发。 */
@@ -40,12 +44,48 @@ final class GameState
     {
         this.player = player;
         progress = new ExplorationProgress(player.room());
+        labQuest = new LabQuest(player, progress);
     }
 
     /** @return 当前玩家 */
     Player player() { return player; }
     /** @return 当前玩家的校园探索记录 */
     ExplorationProgress progress() { return progress; }
+    /** @return 当前玩家的实验室寻访任务 */
+    LabQuest labQuest() { return labQuest; }
+
+    /**
+     * 查询玩家可以使用的出口，共享地图中的任务地点按个人进度开放。
+     *
+     * @param direction 玩家选择的方向
+     * @return 可达房间，出口不存在或未解锁时为 {@code null}
+     */
+    Room exit(String direction)
+    {
+        Room room = getCurrentRoom().getExit(direction);
+        if (room != null && LabQuest.EXHIBIT.equals(room.campusId()) && !LabQuest.isCompleted(progress)) {
+            return null;
+        }
+        return room;
+    }
+
+    /** @return 当前位置中此玩家可以使用的出口方向 */
+    Set<String> availableDirections()
+    {
+        Set<String> directions = new LinkedHashSet<>();
+        for (String direction : getCurrentRoom().exitDirections()) {
+            if (exit(direction) != null) {
+                directions.add(direction);
+            }
+        }
+        return directions;
+    }
+
+    /** @return 当前位置和玩家可以使用的出口说明 */
+    String locationDescription()
+    {
+        return getCurrentRoom().getLongDescription(availableDirections());
+    }
 
     /**
      * 结算已满足条件的目标，并发放相应任务奖励。

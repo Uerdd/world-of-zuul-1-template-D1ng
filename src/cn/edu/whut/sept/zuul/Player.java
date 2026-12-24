@@ -73,6 +73,45 @@ final class Player {
     long weight() { return inventory.stream().mapToLong(Item::getWeightGrams).sum(); }
 
     /**
+     * 查询玩家是否持有同名物品。
+     *
+     * @param name 物品名称
+     * @return 存在匹配的随身物品时返回 {@code true}
+     */
+    boolean carries(String name) {
+        return inventory.stream().anyMatch(item -> item.getName().equalsIgnoreCase(name));
+    }
+
+    /**
+     * 将已交付的第一件同名物品从背包移除。
+     *
+     * @param name 已确认持有的物品名称
+     */
+    void removeCarried(String name) {
+        Iterator<Item> items = inventory.iterator();
+        while (items.hasNext()) {
+            if (items.next().getName().equalsIgnoreCase(name)) {
+                items.remove();
+                return;
+            }
+        }
+    }
+
+    /**
+     * 将房间物品或人物交给玩家的物品放入背包，统一检查负重。
+     *
+     * @param item 要放入的物品
+     * @return 负重允许且物品已放入时返回 {@code true}
+     */
+    boolean carry(Item item) {
+        if (weight() + item.getWeightGrams() > limit) {
+            return false;
+        }
+        inventory.add(item);
+        return true;
+    }
+
+    /**
      * 仅在物品可拾取且不超重时，将它从房间转入背包。
      *
      * @param name 物品名称
@@ -83,11 +122,10 @@ final class Player {
         if (item == null) {
             return TransferResult.NOT_FOUND;
         }
-        if (weight() + item.getWeightGrams() > limit) {
+        if (!carry(item)) {
             return TransferResult.TOO_HEAVY;
         }
         room.removeItem(item);
-        inventory.add(item);
         return TransferResult.SUCCESS;
     }
 

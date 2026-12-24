@@ -78,23 +78,19 @@ public class Room
      */
     public String getLongDescription()
     {
-        return "You are " + description + ".\n" + getExitString();
+        return getLongDescription(exitDirections());
     }
 
     /**
-     * 将已设置的出口方向拼成一行文字。
+     * 将地点描述与可用出口拼在一起。
      *
-     * @return 以 {@code Exits:} 开头的出口列表
+     * @param directions 当前玩家可以使用的出口方向
+     * @return 当前位置的描述和出口列表
      */
-    private String getExitString()
+    String getLongDescription(Set<String> directions)
     {
-        String returnString = "Exits:";
-        // 出口列表显示玩家可输入的方向，所以只取映射的键。
-        Set<String> keys = exits.keySet();
-        for(String exit : keys) {
-            returnString += " " + exit;
-        }
-        return returnString;
+        return "You are " + description + ".\nExits:"
+                + (directions.isEmpty() ? "" : " " + String.join(" ", directions));
     }
 
     /**

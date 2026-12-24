@@ -36,7 +36,7 @@ final class BackCommand implements GameAction
             output.println("There is nowhere to go back to.");
             return false;
         }
-        output.println(state.getCurrentRoom().getLongDescription());
+        output.println(state.locationDescription());
         return false;
     }
 }

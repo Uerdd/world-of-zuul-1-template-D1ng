@@ -32,6 +32,8 @@ final class QuestsCommand implements GameAction {
         }
         output.println("校园探索任务 " + state.progress().questSummary());
         state.progress().questLines().forEach(output::println);
+        LabQuest.Stage stage = state.labQuest().stage();
+        output.println("实验室寻访 · " + stage.title + "。当前目标：" + stage.objective);
         return false;
     }
 }

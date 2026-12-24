@@ -39,9 +39,10 @@ final class GoCommand implements GameAction
             return false;
         }
 
-        Room destination = state.getCurrentRoom().getExit(arguments.get(0));
+        Room destination = state.exit(arguments.get(0));
         if (destination == null) {
-            output.println("There is no door!");
+            output.println(state.getCurrentRoom().getExit(arguments.get(0)) == null
+                    ? "There is no door!" : "校园展览室尚未开放。请先完成「实验室寻访」。");
             return false;
         }
 
@@ -51,7 +52,7 @@ final class GoCommand implements GameAction
         if (arrival != destination) {
             output.println("You enter a teleport room and are sent somewhere else.");
         }
-        output.println(arrival.getLongDescription());
+        output.println(state.locationDescription());
         return false;
     }
 }

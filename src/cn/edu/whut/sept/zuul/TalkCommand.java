@@ -37,7 +37,7 @@ final class TalkCommand implements GameAction {
             return false;
         }
         state.progress().talk(localPerson.id);
-        output.println(localPerson.name + "：" + localPerson.dialogue);
+        output.println(localPerson.name + "：" + state.labQuest().dialogue(localPerson));
         return false;
     }
 }

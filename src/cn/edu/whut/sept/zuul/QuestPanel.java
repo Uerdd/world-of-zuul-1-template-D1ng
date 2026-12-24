@@ -18,9 +18,10 @@ final class QuestPanel extends JPanel {
      * 构建任务进度条和可滚动的任务清单。
      *
      * @param progress 当前玩家的探索进度
+     * @param stage 实验室寻访的当前阶段
      * @param font 游戏当前使用的字体
      */
-    QuestPanel(ExplorationProgress progress, Font font) {
+    QuestPanel(ExplorationProgress progress, LabQuest.Stage stage, Font font) {
         super(new BorderLayout(0, 12));
         setOpaque(false);
         JPanel summary = new JPanel(new BorderLayout(0, 8));
@@ -36,7 +37,9 @@ final class QuestPanel extends JPanel {
         summary.add(label, BorderLayout.NORTH);
         summary.add(bar, BorderLayout.CENTER);
         add(summary, BorderLayout.NORTH);
-        add(new JScrollPane(ExplorationDialog.textBlock(String.join("\n\n", progress.questLines()), font)),
+        String details = "实验室寻访 · " + stage.title + "\n当前目标：" + stage.objective
+                + "\n\n" + String.join("\n\n", progress.questLines());
+        add(new JScrollPane(ExplorationDialog.textBlock(details, font)),
                 BorderLayout.CENTER);
     }
 }

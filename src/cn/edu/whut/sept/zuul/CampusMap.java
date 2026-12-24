@@ -18,6 +18,7 @@ final class CampusMap {
         Room pub = add(new Room("pub", "in the campus pub"));
         Room lab = add(new Room("lab", "in a computing lab"));
         Room office = add(new Room("office", "in the computing admin office"));
+        Room exhibit = add(new Room(LabQuest.EXHIBIT, "in the campus exhibition hall"));
         Room teleport = add(new TeleportRoom("in the campus teleport room",
                 Arrays.asList(outside, theater, pub, office)));
 
@@ -31,6 +32,9 @@ final class CampusMap {
         lab.setExit("east", office);
         lab.setExit("up", teleport);
         office.setExit("west", lab);
+        // 地图定义路线，开放条件由每位玩家的任务进度决定。
+        lab.setExit("south", exhibit);
+        exhibit.setExit("north", lab);
 
         outside.addItem(new Item("campus map", "A folded map of the campus.", 30));
         outside.addItem(new Item("leaflet", "A leaflet about today's campus activities.", 10));

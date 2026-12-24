@@ -35,7 +35,7 @@ final class LookCommand implements GameAction
         }
 
         Room room = state.getCurrentRoom();
-        output.println(room.getLongDescription());
+        output.println(state.locationDescription());
         List<Item> items = room.getItems();
         if (items.isEmpty()) {
             output.println("There are no items here.");

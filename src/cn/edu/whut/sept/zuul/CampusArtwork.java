@@ -19,7 +19,8 @@ final class CampusArtwork {
         new Route("entrance", "theater", 542, 245, 700, 281, 864, 249),
         new Route("entrance", "lab", 542, 245, 453, 368, 553, 510),
         new Route("lab", "office", 553, 510, 730, 464, 903, 501),
-        new Route("lab", "teleport", 553, 510, 365, 488, 198, 548)
+        new Route("lab", "teleport", 553, 510, 365, 488, 198, 548),
+        new Route("lab", LabQuest.EXHIBIT, 553, 510, 604, 572, 725, 570)
     };
 
     /** 该绘图工具仅通过静态方法使用。 */
@@ -66,6 +67,7 @@ final class CampusArtwork {
         manor(g, 214, 371, .96, color(242, 203, 135), color(139, 84, 62), 2, false);
         lab(g, 553, 469);
         manor(g, 903, 458, .93, color(241, 211, 155), color(158, 105, 65), 2, true);
+        manor(g, 725, 565, .62, color(233, 203, 145), color(72, 109, 112), 3, true);
         portal(g, 198, 516);
 
         flowers(g, 293, 282);
@@ -73,7 +75,7 @@ final class CampusArtwork {
         flowers(g, 659, 291);
         flowers(g, 991, 288);
         flowers(g, 105, 574);
-        flowers(g, 729, 555);
+        flowers(g, 806, 550);
         tree(g, 46, 588, 1.28, false);
         tree(g, 1073, 626, 1.32, true);
     }

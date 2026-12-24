@@ -45,7 +45,7 @@ final class GameSession {
         output.println("World of Zuul is a new, incredibly boring adventure game.");
         output.println("Type 'help' if you need help.");
         output.println();
-        output.println(state.getCurrentRoom().getLongDescription());
+        output.println(state.locationDescription());
     }
 
     /**

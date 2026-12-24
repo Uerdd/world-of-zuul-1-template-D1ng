@@ -86,6 +86,7 @@ final class SwingGameView {
     private final JButton items = button("统计", false);
     private final JButton help = button("命令帮助", false);
     private final JButton talk = button("交谈", false);
+    private final JButton give = button("交付", false);
     private final JButton quests = button("任务", false);
     private final JButton achievements = button("成就", false);
     private final JButton notifications = button("通知记录", false);
@@ -135,6 +136,7 @@ final class SwingGameView {
         sizes.setSelectedItem(fontSize <= 18 ? GameStore.DEFAULT_FONT_SIZE : closestSize(fontSize));
         look.setToolTipText("查看当前房间、出口和物品");
         items.setToolTipText("统计房间物品与背包重量");
+        give.setToolTipText("在计算机实验室把 notebook 交给老师");
         quests.setToolTipText("查看校园探索任务的完成情况");
         achievements.setToolTipText("查看成就墙和每项成就的解锁条件");
         notifications.setToolTipText("查看已完成任务和已解锁成就的通知");
@@ -253,7 +255,7 @@ final class SwingGameView {
         JPanel actions = new JPanel(new GridLayout(3, 1, 0, 6));
         actions.setOpaque(false);
         actions.add(buttonRow(1, talk, look, items));
-        actions.add(buttonRow(quests, achievements));
+        actions.add(buttonRow(1, give, quests, achievements));
         actions.add(notifications);
         place.add(actions, BorderLayout.SOUTH);
 
@@ -319,8 +321,9 @@ final class SwingGameView {
         items.addActionListener(event -> runCommand("items"));
         help.addActionListener(event -> runCommand("help"));
         talk.addActionListener(event -> runCommand("talk"));
+        give.addActionListener(event -> runCommand("give " + LabQuest.NOTEBOOK));
         quests.addActionListener(event -> new ExplorationDialog(window, "校园探索任务", output.getFont(),
-                new QuestPanel(state.progress(), output.getFont())).open());
+                new QuestPanel(state.progress(), state.labQuest().stage(), output.getFont())).open());
         achievements.addActionListener(event -> new ExplorationDialog(window, "校园成就墙", output.getFont(),
                 new AchievementPanel(state.progress(), output.getFont())).open());
         notifications.addActionListener(event -> new ExplorationDialog(window, "通知记录", output.getFont(),
@@ -461,7 +464,7 @@ final class SwingGameView {
 
     /** 根据保存状态、移动历史及物品选择更新操作是否可用。 */
     private void updateControls() {
-        campus.updateLocation(state.getCurrentRoom(), !busy);
+        campus.updateLocation(state, !busy);
         input.setEnabled(!busy);
         sizes.setEnabled(!busy);
         nearby.setEnabled(!busy);
@@ -470,6 +473,7 @@ final class SwingGameView {
             button.setEnabled(!busy);
         }
         talk.setEnabled(!busy && CampusPeople.at(state.getCurrentRoom()) != null);
+        give.setEnabled(!busy && state.labQuest().canDeliver());
         back.setEnabled(!busy && !state.history().isEmpty());
         take.setEnabled(!busy && nearby.getSelectedValue() != null);
         drop.setEnabled(!busy && carried.getSelectedValue() != null);
