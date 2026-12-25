@@ -53,6 +53,8 @@ final class SwingComponentUnitTest {
         suite.run("U07 walking artwork follows the route in both directions", SwingComponentUnitTest::followsRoute);
         suite.run("U08 quest panel shows the same delivery guidance as the command",
                 () -> onEdt(SwingComponentUnitTest::showsDeliveryGuidance));
+        suite.run("U09 reopening the quest panel reflects dropping and retaking the notebook",
+                () -> onEdt(SwingComponentUnitTest::updatesGuidanceAfterDroppingNotebook));
     }
 
     /** 使用固定的探索状态验证任务文本和进度条。 */
@@ -85,6 +87,34 @@ final class SwingComponentUnitTest {
         QuestPanel ready = new QuestPanel(state.progress(), quest, FONT);
         JTextArea readyText = (JTextArea) find(ready, JTextArea.class::isInstance);
         check(readyText.getText().contains("点击「交付」或输入 give notebook"), "回到实验室后应显示可交付提示");
+    }
+
+    /** 在实验室放下并重新拾取笔记，检查每次重新打开面板时的当前目标。 */
+    private static void updatesGuidanceAfterDroppingNotebook() {
+        GameState state = new GameState(new CampusMap().room("lab"));
+        state.labQuest().dialogue(CampusPeople.at(state.getCurrentRoom()));
+        check(state.player().carry(new Item("notebook", "Notes.", 250)), "测试背包应能放入笔记");
+        String readyHint = "当前目标：可以把笔记交给实验室老师。点击「交付」或输入 give notebook";
+        check(questPanelText(state).contains(readyHint), "持笔记时应提示可以交付");
+
+        equal(Player.TransferResult.SUCCESS, state.player().drop("notebook"));
+        String afterDrop = questPanelText(state);
+        check(afterDrop.contains("当前目标：你的背包里没有笔记"), "放下笔记后应恢复寻找笔记的提示");
+        check(!afterDrop.contains("点击「交付」或输入 give notebook"), "放下笔记后应清除可交付提示");
+
+        equal(Player.TransferResult.SUCCESS, state.player().take("notebook"));
+        check(questPanelText(state).contains(readyHint), "重新拾取后应恢复可交付提示");
+    }
+
+    /**
+     * 重新构造任务面板并读取文本，模拟玩家再次打开任务面板。
+     *
+     * @param state 当前游戏状态
+     * @return 面板的任务文本
+     */
+    private static String questPanelText(GameState state) {
+        QuestPanel panel = new QuestPanel(state.progress(), state.labQuest(), FONT);
+        return ((JTextArea) find(panel, JTextArea.class::isInstance)).getText();
     }
 
     /** 选中探索分类中的已解锁成就和锁定成就，验证详情跟随选择。 */

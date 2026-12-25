@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.io.Reader;
 import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -38,6 +39,7 @@ final class CommandUnitTest {
         suite.run("C10 session dispatches through an injected handler", CommandUnitTest::dispatchesRegisteredAction);
         suite.run("C11 game stops at end of injected input", CommandUnitTest::stopsAtEndOfInput);
         suite.run("C12 game propagates a read failure", CommandUnitTest::propagatesReadFailure);
+        suite.run("C13 quests and give agree when delivery is blocked", CommandUnitTest::matchesBlockedDeliveryHints);
     }
 
     /** 使用空白分隔的多词物品名验证原有参数顺序。 */
@@ -204,6 +206,49 @@ final class CommandUnitTest {
                 return;
             }
             throw new AssertionError("应传出读取异常");
+        }
+    }
+
+    /**
+     * 验证缺少笔记和地点错误时，任务列表与实际交付命令给出相同的提示。
+     *
+     * @throws IOException 无法使用 UTF-8 捕获命令输出
+     */
+    private static void matchesBlockedDeliveryHints() throws IOException {
+        CampusMap map = new CampusMap();
+        GameState state = new GameState(map.room("lab"));
+        state.labQuest().dialogue(CampusPeople.at(state.getCurrentRoom()));
+        int initialLimit = state.player().limit();
+
+        checkBlockedDeliveryHint(state, "你的背包里没有笔记");
+        equal(LabQuest.Stage.SEARCHING, state.labQuest().stage());
+        equal(initialLimit, state.player().limit());
+
+        check(state.player().carry(new Item("notebook", "Notes.", 250)), "测试背包应能放入笔记");
+        state.moveTo(map.start());
+        checkBlockedDeliveryHint(state, "请到计算机实验室交付");
+        check(state.player().carries("notebook"), "在错误地点交付应保留笔记");
+        equal(LabQuest.Stage.RETURNING, state.labQuest().stage());
+        equal(initialLimit, state.player().limit());
+    }
+
+    /**
+     * 捕获两个命令的输出，比较任务列表中的当前目标与交付失败时的提示。
+     *
+     * @param state 包含当前交付条件的游戏状态
+     * @param expectedText 预期提示中的关键信息
+     * @throws IOException 无法使用 UTF-8 捕获命令输出
+     */
+    private static void checkBlockedDeliveryHint(GameState state, String expectedText) throws IOException {
+        ByteArrayOutputStream text = new ByteArrayOutputStream();
+        try (PrintStream out = new PrintStream(text, true, StandardCharsets.UTF_8.name())) {
+            new QuestsCommand(state, out).execute(new Command("quests", Collections.emptyList()));
+            String objective = new String(text.toByteArray(), StandardCharsets.UTF_8).trim();
+            text.reset();
+            new GiveCommand(state.labQuest(), out).execute(new Command("give", Collections.singletonList("notebook")));
+            String hint = new String(text.toByteArray(), StandardCharsets.UTF_8).trim();
+            check(hint.contains(expectedText), "交付命令应提示受阻原因：" + expectedText);
+            check(objective.endsWith("当前目标：" + hint), "任务列表中的当前目标应与交付提示一致");
         }
     }
 }
