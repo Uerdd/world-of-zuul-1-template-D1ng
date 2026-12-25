@@ -90,7 +90,7 @@ final class AchievementDialog extends JDialog {
     }
 
     /** 该面板绘制奖章、庆祝文字和移动的星光。 */
-    private static final class CelebrationPanel extends JPanel {
+    static final class CelebrationPanel extends JPanel {
         private static final long serialVersionUID = 1L;
         private final MedalPanel medal;
 
