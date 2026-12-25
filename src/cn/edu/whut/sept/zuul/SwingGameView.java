@@ -136,7 +136,6 @@ final class SwingGameView {
         sizes.setSelectedItem(fontSize <= 18 ? GameStore.DEFAULT_FONT_SIZE : closestSize(fontSize));
         look.setToolTipText("查看当前房间、出口和物品");
         items.setToolTipText("统计房间物品与背包重量");
-        give.setToolTipText("在计算机实验室把 notebook 交给老师");
         quests.setToolTipText("查看校园探索任务的完成情况");
         achievements.setToolTipText("查看成就墙和每项成就的解锁条件");
         notifications.setToolTipText("查看已完成任务和已解锁成就的通知");
@@ -323,7 +322,7 @@ final class SwingGameView {
         talk.addActionListener(event -> runCommand("talk"));
         give.addActionListener(event -> runCommand("give " + LabQuest.NOTEBOOK));
         quests.addActionListener(event -> new ExplorationDialog(window, "校园探索任务", output.getFont(),
-                new QuestPanel(state.progress(), state.labQuest().stage(), output.getFont())).open());
+                new QuestPanel(state.progress(), state.labQuest(), output.getFont())).open());
         achievements.addActionListener(event -> new ExplorationDialog(window, "校园成就墙", output.getFont(),
                 new AchievementPanel(state.progress(), output.getFont())).open());
         notifications.addActionListener(event -> new ExplorationDialog(window, "通知记录", output.getFont(),
@@ -473,7 +472,9 @@ final class SwingGameView {
             button.setEnabled(!busy);
         }
         talk.setEnabled(!busy && CampusPeople.at(state.getCurrentRoom()) != null);
-        give.setEnabled(!busy && state.labQuest().canDeliver());
+        LabQuest.DeliveryStatus delivery = state.labQuest().deliveryStatus();
+        give.setEnabled(!busy && delivery == LabQuest.DeliveryStatus.READY);
+        give.setToolTipText(delivery.hint);
         back.setEnabled(!busy && !state.history().isEmpty());
         take.setEnabled(!busy && nearby.getSelectedValue() != null);
         drop.setEnabled(!busy && carried.getSelectedValue() != null);
