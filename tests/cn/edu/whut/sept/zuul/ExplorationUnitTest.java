@@ -36,6 +36,8 @@ final class ExplorationUnitTest {
         suite.run("E08 accepted delivery consumes exactly one notebook", ExplorationUnitTest::deliversNotebookOnce);
         suite.run("E09 librarian respects capacity when supplying a copy", ExplorationUnitTest::lendsNotebookWhenItFits);
         suite.run("E10 exhibit access stays specific to the player", ExplorationUnitTest::unlocksExhibitForOnePlayer);
+        suite.run("E11 delivery guidance handles every state", ExplorationUnitTest::guidesDelivery);
+        suite.run("E12 repeating give does not consume another notebook or grant rewards", ExplorationUnitTest::settlesGiveOnce);
     }
 
     /** 达成两项任务和一项成就后，任务完成比例应为五分之二。 */
@@ -132,7 +134,8 @@ final class ExplorationUnitTest {
         check(quest.deliver().contains("没有笔记"), "应拒绝空手交付");
         check(state.player().carry(new Item("notebook", "Notes.", 250)), "测试背包应能放入笔记");
         state.moveTo(map.start());
-        check(!quest.canDeliver() && quest.deliver().contains("请到计算机实验室"), "应拒绝在校门交付");
+        equal(LabQuest.DeliveryStatus.WRONG_LOCATION, quest.deliveryStatus());
+        check(quest.deliver().contains("请到计算机实验室"), "应拒绝在校门交付");
         check(state.player().carries("notebook"), "交付失败后应保留笔记");
         equal(LabQuest.Stage.RETURNING, quest.stage());
     }
@@ -144,7 +147,8 @@ final class ExplorationUnitTest {
         CampusPeople.Person teacher = CampusPeople.at(state.getCurrentRoom());
         quest.dialogue(teacher);
         Item notebook = new Item("notebook", "Notes.", 250);
-        check(state.player().carry(notebook) && quest.canDeliver(), "应满足交付条件");
+        check(state.player().carry(notebook), "测试背包应能放入笔记");
+        equal(LabQuest.DeliveryStatus.READY, quest.deliveryStatus());
         check(quest.deliver().contains("展览室已开放"), "交付成功应指引新地点");
         check(state.player().inventory().isEmpty(), "交付应消耗笔记");
         equal(LabQuest.Stage.COMPLETED, quest.stage());
@@ -189,5 +193,52 @@ final class ExplorationUnitTest {
         ready.moveTo(ready.exit("south"));
         ready.completeNewGoals(TEST_DATE, goal -> { });
         check(ready.progress().isComplete(Goal.EXHIBIT_VISITOR), "到访后应解锁成就");
+    }
+
+    /** 在不同地点检查五种交付状态，失败时返回与任务界面相同的提示。 */
+    private static void guidesDelivery() {
+        CampusMap map = new CampusMap();
+        GameState state = new GameState(map.start());
+        LabQuest quest = state.labQuest();
+        equal(LabQuest.DeliveryStatus.NOT_ACCEPTED, quest.deliveryStatus());
+        equal(LabQuest.DeliveryStatus.NOT_ACCEPTED.hint, quest.deliver());
+
+        state.moveTo(map.room("lab"));
+        quest.dialogue(CampusPeople.at(state.getCurrentRoom()));
+        state.moveTo(map.start());
+        equal(LabQuest.DeliveryStatus.MISSING_NOTEBOOK, quest.deliveryStatus());
+        equal(LabQuest.DeliveryStatus.MISSING_NOTEBOOK.hint, quest.deliver());
+
+        check(state.player().carry(new Item("notebook", "Notes.", 250)), "测试背包应能放入笔记");
+        equal(LabQuest.DeliveryStatus.WRONG_LOCATION, quest.deliveryStatus());
+        equal(LabQuest.DeliveryStatus.WRONG_LOCATION.hint, quest.deliver());
+        check(state.player().carries("notebook"), "地点错误时应保留笔记");
+        state.moveTo(map.room("lab"));
+        equal(LabQuest.DeliveryStatus.READY, quest.deliveryStatus());
+        quest.deliver();
+        state.moveTo(map.start());
+        equal(LabQuest.DeliveryStatus.COMPLETED, quest.deliveryStatus());
+        equal(LabQuest.DeliveryStatus.COMPLETED.hint, quest.deliver());
+    }
+
+    /** 通过正式命令入口执行两次交付，核对实际发放的奖励和剩余物品。 */
+    private static void settlesGiveOnce() {
+        GameState state = new GameState(new CampusMap().start());
+        try (java.io.PrintStream output = new java.io.PrintStream(new java.io.ByteArrayOutputStream())) {
+            GameSession session = new GameSession(state, Main.createCommands(state, output), output);
+            session.execute("go south");
+            session.execute("talk professor");
+            check(state.player().carry(new Item("notebook", "Original.", 250)), "应能放入用于交付的笔记");
+            Item copy = new Item("notebook", "Small copy.", 100);
+            check(state.player().carry(copy), "应能另外放入一本同名笔记");
+            int before = state.player().limit();
+            session.execute("give notebook");
+            equal(before + 25, state.player().limit());
+            equal(Collections.singletonList(copy), state.player().inventory());
+            session.execute("give notebook");
+            equal(before + 25, state.player().limit());
+            equal(Collections.singletonList(copy), state.player().inventory());
+            check(state.progress().isComplete(Goal.LAB_VISIT), "寻访应已结算");
+        }
     }
 }

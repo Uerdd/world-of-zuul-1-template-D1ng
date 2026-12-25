@@ -9,23 +9,40 @@ final class LabQuest {
 
     /** 该枚举描述任务当前阶段和玩家下一步的目标。 */
     enum Stage {
-        NOT_STARTED("等待接取", "前往计算机实验室，与实验室老师交谈。"),
-        SEARCHING("寻找笔记", "到阶梯教室寻找 notebook。如果笔记已被取走，可以询问图书管理员。"),
-        RETURNING("交还笔记", "回到计算机实验室，点击「交付」或输入 give notebook。"),
-        COMPLETED("已完成", "从计算机实验室向南进入校园展览室。");
+        NOT_STARTED("等待接取"),
+        SEARCHING("寻找笔记"),
+        RETURNING("交还笔记"),
+        COMPLETED("已完成");
 
         final String title;
-        final String objective;
 
         /**
          * 定义一个任务阶段。
          *
          * @param title 阶段名称
-         * @param objective 玩家当前应做的事
          */
-        Stage(String title, String objective) {
+        Stage(String title) {
             this.title = title;
-            this.objective = objective;
+        }
+    }
+
+    /** 该枚举是交付条件的判断结果，为按钮提示、任务面板和命令提供同一段说明。 */
+    enum DeliveryStatus {
+        NOT_ACCEPTED("请先与计算机实验室的老师交谈，接取「实验室寻访」任务。"),
+        MISSING_NOTEBOOK("你的背包里没有笔记。请到阶梯教室寻找 notebook，或询问图书管理员。"),
+        WRONG_LOCATION("你已带上笔记。请到计算机实验室交付。"),
+        READY("可以把笔记交给实验室老师。点击「交付」或输入 give notebook。"),
+        COMPLETED("笔记已经交付。可以从计算机实验室向南进入校园展览室。");
+
+        final String hint;
+
+        /**
+         * 定义该状态下玩家看到的说明。
+         *
+         * @param hint 当前状态和下一步操作
+         */
+        DeliveryStatus(String hint) {
+            this.hint = hint;
         }
     }
 
@@ -87,9 +104,18 @@ final class LabQuest {
         return person.dialogue;
     }
 
-    /** @return 当前是否可以把笔记交给实验室老师 */
-    boolean canDeliver() {
-        return "lab".equals(player.room().campusId()) && stage() == Stage.RETURNING;
+    /** @return 结合任务阶段和当前位置得出的交付状态 */
+    DeliveryStatus deliveryStatus() {
+        switch (stage()) {
+            case NOT_STARTED:
+                return DeliveryStatus.NOT_ACCEPTED;
+            case SEARCHING:
+                return DeliveryStatus.MISSING_NOTEBOOK;
+            case RETURNING:
+                return "lab".equals(player.room().campusId()) ? DeliveryStatus.READY : DeliveryStatus.WRONG_LOCATION;
+            default:
+                return DeliveryStatus.COMPLETED;
+        }
     }
 
     /**
@@ -98,22 +124,14 @@ final class LabQuest {
      * @return 交付结果和下一步提示
      */
     String deliver() {
-        if (!"lab".equals(player.room().campusId())) {
-            return "请到计算机实验室，把笔记交给实验室老师。";
+        DeliveryStatus status = deliveryStatus();
+        if (status != DeliveryStatus.READY) {
+            return status.hint;
         }
-        switch (stage()) {
-            case COMPLETED:
-                return "笔记已经交付。校园展览室在实验室南边。";
-            case NOT_STARTED:
-                return "请先与实验室老师交谈，接取「实验室寻访」任务。";
-            case SEARCHING:
-                return "你的背包里没有笔记。请先到阶梯教室寻找 notebook。";
-            default:
-                player.removeCarried(NOTEBOOK);
-                // 交付记录与背包一起保存，重新读取时不会再次消耗物品。
-                progress.record(ExplorationProgress.Activity.QUEST, DELIVERED);
-                return "实验室老师收下了笔记。校园展览室已开放，从这里向南即可到达。";
-        }
+        player.removeCarried(NOTEBOOK);
+        // 交付记录与背包一起保存，重新读取时不会再次消耗物品。
+        progress.record(ExplorationProgress.Activity.QUEST, DELIVERED);
+        return "实验室老师收下了笔记。校园展览室已开放，从这里向南即可到达。";
     }
 
     /**

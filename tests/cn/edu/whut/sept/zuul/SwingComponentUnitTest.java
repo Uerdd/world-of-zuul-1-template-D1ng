@@ -51,19 +51,40 @@ final class SwingComponentUnitTest {
         suite.run("U06 popup content wraps across all five font sizes",
                 () -> onEdt(SwingComponentUnitTest::wrapsCelebrationText));
         suite.run("U07 walking artwork follows the route in both directions", SwingComponentUnitTest::followsRoute);
+        suite.run("U08 quest panel shows the same delivery guidance as the command",
+                () -> onEdt(SwingComponentUnitTest::showsDeliveryGuidance));
     }
 
     /** 使用固定的探索状态验证任务文本和进度条。 */
     private static void showsQuestProgress() {
-        ExplorationProgress progress = new ExplorationProgress(new CampusMap().start());
+        GameState state = new GameState(new CampusMap().room("lab"));
+        state.labQuest().dialogue(CampusPeople.at(state.getCurrentRoom()));
+        ExplorationProgress progress = state.progress();
         progress.restoreCompleted(Goal.MEET_GUIDE, TEST_DATE);
-        QuestPanel panel = new QuestPanel(progress, LabQuest.Stage.SEARCHING, FONT);
+        QuestPanel panel = new QuestPanel(progress, state.labQuest(), FONT);
         JProgressBar bar = (JProgressBar) find(panel, JProgressBar.class::isInstance);
         equal(1, bar.getValue());
         equal(5, bar.getMaximum());
         String details = ((JTextArea) find(panel, JTextArea.class::isInstance)).getText();
         check(details.contains("当前目标") && details.contains("寻找笔记") && details.contains("已获奖励 +25 克"),
                 "应显示寻访阶段、目标与已发放奖励");
+    }
+
+    /** 持笔记离开和返回实验室时，任务面板应显示对应的交付提示。 */
+    private static void showsDeliveryGuidance() {
+        CampusMap map = new CampusMap();
+        GameState state = new GameState(map.room("lab"));
+        LabQuest quest = state.labQuest();
+        quest.dialogue(CampusPeople.at(state.getCurrentRoom()));
+        check(state.player().carry(new Item("notebook", "Notes.", 250)), "应能放入笔记");
+        state.moveTo(map.start());
+        QuestPanel away = new QuestPanel(state.progress(), quest, FONT);
+        JTextArea awayText = (JTextArea) find(away, JTextArea.class::isInstance);
+        check(awayText.getText().contains(quest.deliver()), "任务面板应显示命令给出的地点提示");
+        state.moveTo(map.room("lab"));
+        QuestPanel ready = new QuestPanel(state.progress(), quest, FONT);
+        JTextArea readyText = (JTextArea) find(ready, JTextArea.class::isInstance);
+        check(readyText.getText().contains("点击「交付」或输入 give notebook"), "回到实验室后应显示可交付提示");
     }
 
     /** 选中探索分类中的已解锁成就和锁定成就，验证详情跟随选择。 */
