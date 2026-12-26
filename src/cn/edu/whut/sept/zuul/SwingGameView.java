@@ -475,11 +475,23 @@ final class SwingGameView {
         LabQuest.DeliveryStatus delivery = state.labQuest().deliveryStatus();
         give.setEnabled(!busy && delivery == LabQuest.DeliveryStatus.READY);
         give.setToolTipText(delivery.hint);
-        back.setEnabled(!busy && !state.history().isEmpty());
+        updateBackButton(back, state.backDestination(), busy);
         take.setEnabled(!busy && nearby.getSelectedValue() != null);
         drop.setEnabled(!busy && carried.getSelectedValue() != null);
         dropAll.setEnabled(!busy && !carriedItems.isEmpty());
         eat.setEnabled(!busy && state.player().inventory().stream().anyMatch(item -> item.capacityBonus() > 0));
+    }
+
+    /**
+     * 按下一次回退的目的地更新按钮状态和悬停提示。
+     *
+     * @param button 回退按钮
+     * @param destination 已登记的校园房间，没有历史记录时为 {@code null}
+     * @param busy 界面是否正在处理其他操作
+     */
+    static void updateBackButton(JButton button, Room destination, boolean busy) {
+        button.setEnabled(!busy && destination != null);
+        button.setToolTipText(destination == null ? null : "返回：" + CampusMapPanel.roomName(destination.campusId()));
     }
 
     /** 保存字号并同步放大日志、按钮、列表与地图。 */

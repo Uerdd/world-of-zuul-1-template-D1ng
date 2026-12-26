@@ -106,6 +106,9 @@ final class GameState
     /** @return 从最近到最早排列的回退记录副本 */
     List<Room> history() { return new ArrayList<>(history); }
 
+    /** @return 下一次回退的目的地，无回退记录时返回 {@code null} */
+    Room backDestination() { return history.peekFirst(); }
+
     /**
      * 恢复从最近到最早排列的回退记录。
      *
