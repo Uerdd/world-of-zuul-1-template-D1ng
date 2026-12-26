@@ -72,6 +72,9 @@ final class Player {
     /** @return 以克为单位的随身物品总重 */
     long weight() { return inventory.stream().mapToLong(Item::getWeightGrams).sum(); }
 
+    /** @return 背包还能容纳的重量，单位为克 */
+    long remainingCapacity() { return limit - weight(); }
+
     /**
      * 查询玩家是否持有同名物品。
      *
@@ -104,7 +107,7 @@ final class Player {
      * @return 负重允许且物品已放入时返回 {@code true}
      */
     boolean carry(Item item) {
-        if (weight() + item.getWeightGrams() > limit) {
+        if (item.getWeightGrams() > remainingCapacity()) {
             return false;
         }
         inventory.add(item);
