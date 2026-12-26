@@ -20,7 +20,7 @@ final class TakeCommand implements GameAction {
     }
 
     /**
-     * 尝试拾取指定物品，并报告负重超限或找不到物品的情况。
+     * 尝试拾取指定物品。超重时报告物品重量、剩余容量和需要腾出的重量。
      *
      * @param command 命令词及要拾取的物品名
      * @return 始终为 {@code false}，命令执行后继续游戏
@@ -39,7 +39,12 @@ final class TakeCommand implements GameAction {
                 output.println("Taken: " + name + ".");
                 break;
             case TOO_HEAVY:
-                output.println("That is too heavy. Carrying limit: " + player.limit() + " g.");
+                // 超重时物品仍留在房间，按同样的名称查询实际尝试拾取的物品。
+                int itemWeight = player.room().findItem(name).getWeightGrams();
+                long remaining = player.remainingCapacity();
+                output.println("That is too heavy. Carrying limit: " + player.limit() + " g."
+                        + " Item weight: " + itemWeight + " g. Free capacity: " + remaining + " g."
+                        + " Free up " + (itemWeight - remaining) + " g to take this item.");
                 break;
             default:
                 output.println("No such item in this room.");
