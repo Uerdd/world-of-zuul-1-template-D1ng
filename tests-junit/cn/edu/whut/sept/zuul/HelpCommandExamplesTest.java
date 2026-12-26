@@ -42,6 +42,17 @@ final class HelpCommandExamplesTest {
         assertFalse(message.contains("give notebook -"), message);
     }
 
+    /** 没有可展示的示例时，帮助仍应列出已注册的命令。 */
+    @Test
+    void omitsTheExamplesHeadingWhenNoneAreAvailable() {
+        CommandWords registry = new CommandWords();
+        registry.register("look", command -> false);
+
+        String message = helpOutput(registry);
+        assertTrue(message.contains("Your command words are:" + System.lineSeparator() + "look"), message);
+        assertFalse(message.contains("Examples:"), message);
+    }
+
     /** 传入多余参数时，帮助命令应继续提示原有用法。 */
     @Test
     void rejectsExtraArguments() {
